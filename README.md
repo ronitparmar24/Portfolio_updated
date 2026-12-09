@@ -5,7 +5,7 @@
 **Full-Stack Developer & Creative Thinker**  
 *Building thoughtful digital experiences with performance, accessibility, and modern aesthetics.*
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Portfolio-d2f96b?style=for-the-badge&logo=vercel&logoColor=111212)](https://github.com/ronitparmar24/Portfolio_updated)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Portfolio-d2f96b?style=for-the-badge&logo=vercel&logoColor=111212)](https://ronit-parmar-portfolio.vercel.app/)
 [![GitHub](https://img.shields.io/badge/GitHub-ronitparmar24-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ronitparmar24)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-ronit--parmar-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/ronit-parmar)
 

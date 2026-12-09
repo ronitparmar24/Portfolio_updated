@@ -10,11 +10,19 @@
   html.classList.add('motion-enhanced');
   if (motionAllowed()) html.classList.add('entrance-ready');
 
-  // Keep the animation switch in reach, not buried below the fold.
+  // Keep the animation switch in reach, not buried below the fold: in the header on
+  // larger screens, and inside the menu on phones, where the header has no room for it.
   const motionControl = document.querySelector('.motion-toggle');
   if (motionControl) {
     motionControl.classList.add('motion-switch');
-    document.querySelector('.nav-actions').prepend(motionControl);
+    const phone = matchMedia('(max-width: 620px)');
+    const mobileNav = document.querySelector('#mobile-nav');
+    const placeMotionControl = () => {
+      if (phone.matches && mobileNav) mobileNav.append(motionControl);
+      else document.querySelector('.nav-actions').prepend(motionControl);
+    };
+    placeMotionControl();
+    phone.addEventListener('change', placeMotionControl);
     const respectSystem = () => {
       motionControl.disabled = reduce.matches;
       motionControl.title = reduce.matches ? 'Reduced motion is enabled in your device settings' : 'Pause or enable decorative animations';
@@ -41,12 +49,19 @@
   }, 1400);
 
   let scrollPending = false;
+  let lastStoryPhase = -1, lastGridShift = -1;
   function updateScroll() {
     scrollPending = false;
+    // Read layout first, then write. Reading a rect after setting styles in the same
+    // frame forces an extra style and layout pass on every scroll frame.
     const range = document.documentElement.scrollHeight - innerHeight;
+    const allowed = motionAllowed();
+    const r = allowed ? manifesto.getBoundingClientRect() : null;
+    const heroBottom = allowed ? heroArt.getBoundingClientRect().bottom : 0;
     progress.style.transform = `scaleX(${range > 0 ? clamp(scrollY / range, 0, 1) : 0})`;
-    if (!motionAllowed()) {
+    if (!allowed) {
       heroLines.forEach(line => { line.style.transform = ''; line.style.opacity = ''; });
+      lastStoryPhase = lastGridShift = -1;
       return;
     }
 
@@ -60,13 +75,21 @@
       }
     }
 
-    const r = manifesto.getBoundingClientRect();
+    // The phase clamps to 0 or 1 away from the manifesto, so skipping unchanged values
+    // means these custom properties (which restyle the section) are only written while
+    // it is actually on screen.
     const phase = clamp((innerHeight * .91 - r.top) / (innerHeight * .6 + r.height * .1), 0, 1);
-    storyLines.forEach((line, i) => line.style.setProperty('--ink-fill', `${clamp((phase - i * .2) * 1.7, 0, 1) * 100}%`));
-    manifesto.style.setProperty('--story-turn', `${phase * 150}deg`);
-    manifesto.style.setProperty('--story-arrow', `${(1 - phase) * -24}deg`);
-    const heroRect = heroArt.getBoundingClientRect();
-    if (heroRect.bottom > 0) heroArt.style.setProperty('--grid-shift', `${clamp(scrollY * .07, 0, 50)}px`);
+    if (phase !== lastStoryPhase) {
+      lastStoryPhase = phase;
+      storyLines.forEach((line, i) => line.style.setProperty('--ink-fill', `${clamp((phase - i * .2) * 1.7, 0, 1) * 100}%`));
+      manifesto.style.setProperty('--story-turn', `${phase * 150}deg`);
+      manifesto.style.setProperty('--story-arrow', `${(1 - phase) * -24}deg`);
+    }
+    const gridShift = clamp(scrollY * .07, 0, 50);
+    if (heroBottom > 0 && gridShift !== lastGridShift) {
+      lastGridShift = gridShift;
+      heroArt.style.setProperty('--grid-shift', `${gridShift}px`);
+    }
   }
   function scheduleScroll() { if (!scrollPending) { scrollPending = true; requestAnimationFrame(updateScroll); } }
   addEventListener('scroll', scheduleScroll, { passive: true });
@@ -145,6 +168,9 @@
   // Fewer polygons on phones, low-core devices and data-saver mode; the shape reads the same.
   const lowPower = compact || (navigator.hardwareConcurrency || 8) <= 4 || Boolean(navigator.connection && navigator.connection.saveData);
   const rings = lowPower ? 112 : 168, sides = lowPower ? 14 : 22, tube = .32;
+  // Those devices also draw fewer pixels (DPR capped at 1.25 rather than 1.6) and fewer
+  // frames (20fps rather than 30); the knot turns slowly, so it still reads as smooth.
+  const maxDpr = lowPower ? 1.25 : 1.6, frameMs = lowPower ? 50 : 33.3;
   const CAMERA_Z = 7.7;
   const count = rings * sides;
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -211,6 +237,15 @@
   }
   const lamp = normalize([-.5, -.8, 1.2]);
   const halfway = normalize([lamp[0], lamp[1], lamp[2] + 1]);
+  // Each quad is grown about half a pixel around its centre so neighbours overlap and
+  // no anti-aliasing seams show. This replaces a hairline stroke() on every quad, which
+  // doubled the rasterizing work per frame.
+  const GROW = .55;
+  function quadVertex(v, qx, qy, first) {
+    const dx = SX[v] - qx, dy = SY[v] - qy, k = 1 + GROW / (Math.sqrt(dx * dx + dy * dy) || 1); // sqrt: much cheaper than Math.hypot
+    if (first) ctx.moveTo(qx + dx * k, qy + dy * k);
+    else ctx.lineTo(qx + dx * k, qy + dy * k);
+  }
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -244,7 +279,6 @@
     shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save(); ctx.translate(0, height * .7); ctx.scale(1, .23);
     ctx.fillStyle = shadow; ctx.fillRect(0, 0, width, height * 2); ctx.restore();
-    ctx.lineWidth = .6;
     for (let i = 0; i < shown; i++) {
       const f = ordered[i];
       const nx = RN[f * 3], ny = RN[f * 3 + 1], nz = RN[f * 3 + 2];
@@ -254,18 +288,20 @@
       const shade = .26 + diffuse * .70 + rim, glint = specular * 91;
       const color = `rgb(${Math.min(255, Math.round(FC[f * 3] * shade + glint))},${Math.min(255, Math.round(FC[f * 3 + 1] * shade + glint))},${Math.min(255, Math.round(FC[f * 3 + 2] * shade + glint))})`;
       const a = FI[f * 4], b = FI[f * 4 + 1], c = FI[f * 4 + 2], d = FI[f * 4 + 3];
+      const qx = (SX[a] + SX[b] + SX[c] + SX[d]) * .25, qy = (SY[a] + SY[b] + SY[c] + SY[d]) * .25;
       ctx.beginPath();
-      ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); ctx.lineTo(SX[c], SY[c]); ctx.lineTo(SX[d], SY[d]);
+      quadVertex(a, qx, qy, true); quadVertex(b, qx, qy, false); quadVertex(c, qx, qy, false); quadVertex(d, qx, qy, false);
       ctx.closePath();
-      ctx.fillStyle = color; ctx.strokeStyle = color;
-      ctx.fill(); ctx.stroke(); // the hairline stroke hides anti-aliasing seams between quads
+      ctx.fillStyle = color;
+      ctx.fill();
     }
   }
   function tick(now) {
     if (!running) return;
     frame = requestAnimationFrame(tick);
-    // Keep decorative rendering bounded to 30fps, including high-refresh-rate displays.
-    if (now - last < 33.3) return;
+    // Keep decorative rendering bounded (30fps, or 20fps on low-power devices), including
+    // on high-refresh-rate displays.
+    if (now - last < frameMs) return;
     const dt = last ? Math.min((now - last) / 1000, .07) : .033;
     last = now;
     phase += dt * .43;
@@ -282,7 +318,7 @@
   function resize() {
     const rect = canvas.getBoundingClientRect();
     width = rect.width; height = rect.height;
-    dpr = Math.min(devicePixelRatio || 1, 1.6);
+    dpr = Math.min(devicePixelRatio || 1, maxDpr);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     draw();
   }

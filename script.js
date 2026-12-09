@@ -623,3 +623,22 @@ loadGithubRepositories();
   };
   trigger.addEventListener('click', openOnFirstClick, { once: true });
 })();
+
+// On phones the launcher shrinks to its round icon once the visitor scrolls, and steps
+// aside while the contact form or footer is on screen, where it would cover fields and
+// links. The classes only take effect inside the phone media query in motion.css.
+(function initLauncherBehaviour() {
+  const wrap = document.querySelector('.assistant-launcher-wrap');
+  if (!wrap) return;
+  let pending = false;
+  const update = () => { pending = false; wrap.classList.toggle('is-compact', scrollY > 240); };
+  addEventListener('scroll', () => { if (!pending) { pending = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+  if (!('IntersectionObserver' in window)) return;
+  const onScreen = new Set();
+  const watcher = new IntersectionObserver(entries => {
+    entries.forEach(entry => { if (entry.isIntersecting) onScreen.add(entry.target); else onScreen.delete(entry.target); });
+    wrap.classList.toggle('is-tucked', onScreen.size > 0);
+  });
+  document.querySelectorAll('.contact-form, .site-footer').forEach(el => watcher.observe(el));
+})();
