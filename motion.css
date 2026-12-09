@@ -18,3 +18,50 @@
 @media(hover:none){.art-hint{font-size:0}.art-hint:after{content:'LOGIC IN MOTION. CREATIVITY IN FORM.';font-size:6px}.hero-art .art-top>span:last-child{font-size:0}.hero-art .art-top>span:last-child:after{content:'FIG. 001';font-size:6px}}
 .motion-paused .pointer-halo{display:none!important}.motion-paused .hero-line>span,.motion-paused .hero-role,.motion-paused .hero-description,.motion-paused .hero-buttons,.motion-paused .hero-socials,.motion-paused .hero-art{animation:none!important;opacity:1!important;transform:none!important}.motion-paused .section-heading h2{clip-path:none!important;translate:none!important;animation:none!important}.motion-paused .ink-line{background:none!important;color:var(--text)!important}.motion-paused .project-visual{transform:none!important}.motion-paused .button{translate:none!important}.motion-paused .art-grid{transform:none!important}.motion-paused .code-card{transform:rotate(-4deg)!important}.motion-paused .manifesto-star{transform:none!important}.motion-paused .manifesto .container:after{transform:translateY(-35%)!important}
 @media(prefers-reduced-motion:reduce){.pointer-halo{display:none!important}.hero-line>span,.hero-role,.hero-description,.hero-buttons,.hero-socials,.hero-art{animation:none!important;opacity:1!important;transform:none!important}.section-heading h2{clip-path:none!important;translate:none!important;animation:none!important}.ink-line{background:none!important;color:var(--text)!important}.project-visual{transform:none!important}.button{translate:none!important}.art-grid{transform:none!important}.code-card{transform:rotate(-4deg)!important}.manifesto-star{transform:none!important}.manifesto .container:after{transform:translateY(-35%)!important}}
+
+/* ── Readability floor ──────────────────────────────────────────────
+   Informative labels (status, dates, tags, captions, footer) never render
+   below a legible size at any breakpoint. Each value is the larger of the
+   desktop size and the floor, so nothing gets smaller than before.
+   Decorative text inside the hero art and project mockups is left alone. */
+.hero-topline .availability{font-size:10px}
+.contact-top .availability{font-size:10px}
+.location{font-size:10px}
+.hero-intro{font-size:10px}
+.hero-role{font-size:10px}
+.hero-footer{font-size:10px}
+.hero-footer>span{font-size:10px}
+.hero-footer a{font-size:10px}
+.tiny-text{font-size:10px}
+.eyebrow{font-size:10px}
+.about-copy .eyebrow{font-size:10px}
+.contact-main .eyebrow{font-size:10px}
+.manifesto-meta>.eyebrow{font-size:10px}
+.more-builds-heading .eyebrow{font-size:10px}
+.dialog-inner>.eyebrow{font-size:10px}
+.manifesto-footer{font-size:10px}
+.contact-top>span:last-child{font-size:10px}
+.about-stats small{font-size:10px}
+.toolkit-caption{font-size:10px}
+.chip{font-size:11px}
+.timeline-date{font-size:10px}
+.small-badge{font-size:10px}
+.certificates time{font-size:10px}
+.certificates small{font-size:11px}
+.about-sticker{font-size:9px}
+.about-art-header,.about-art-footer{font-size:9px}
+.project-kind{font-size:9px}
+.project-status{font-size:9px}
+.tags>span{font-size:10px}
+.project-links>a{font-size:11px}
+.project-links>button{font-size:11px}
+.repo-type{font-size:9px}
+.repo-index{font-size:10px}
+.visual-label{font-size:9px}
+.mockup-caption{font-size:8px}
+.site-footer>p{font-size:11px}
+.site-footer .text-link{font-size:11px}
+.motion-toggle{font-size:10px}
+.motion-switch{font-size:10px}
+.site-footer .motion-toggle{font-size:10px}
+@media(max-width:620px){.hero-topline{flex-wrap:wrap;row-gap:6px}.hero-role{line-height:1.6}}

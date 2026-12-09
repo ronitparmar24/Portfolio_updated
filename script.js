@@ -17,15 +17,16 @@ const projects = {
   },
   cinepulse: {
     name: 'CinePulse',
-    description: 'A full-stack movie discovery and watchlist platform powered by the TMDB API, with a PostgreSQL backend and Python data layer.',
-    stack: ['TypeScript', 'JavaScript', 'CSS3', 'HTML5', 'PL/pgSQL', 'Python', 'TMDB API'],
+    description: 'A full-stack movie discovery and box-office prediction platform built with Next.js and TypeScript, powered by live TMDB data.',
+    stack: ['Next.js', 'React', 'TypeScript', 'SQLite / Supabase PostgreSQL', 'PL/pgSQL', 'Python (model training)', 'TMDB API', 'Vercel'],
     features: [
-      'Built a responsive movie discovery UI with dynamic search, filters, and a curated trending feed using the TMDB API.',
-      'Designed and implemented a PostgreSQL schema with PL/pgSQL procedures to manage user watchlists and ratings.',
-      'Developed a Python data layer to sync TMDB metadata with the local database.',
-      'Deployed the live application on Vercel with continuous deployment via GitHub.'
+      'Built a responsive discovery app with movie rooms, a diary, watchlists, and a mobile bottom-nav layout.',
+      'Created a Taste DNA engine that profiles each user from their genres, eras, and rating patterns.',
+      'Paired a rule-based cold-start engine with a trained ridge and logistic regression model to forecast box-office results, and logs every prediction to audit its accuracy.',
+      'Designed a dual database layer: local SQLite with zero setup, or Supabase PostgreSQL with versioned SQL migrations.',
+      'Added group features: shareable Movie Night rooms with consensus voting, and private Watch Circles.'
     ],
-    github: 'https://github.com/ronitparmar24/cinepulse',
+    github: 'https://github.com/ronitparmar24/Cinepulse',
     live: 'https://cinepulse-kohl.vercel.app/'
   },
   digikhata: {
@@ -39,6 +40,32 @@ const projects = {
       'Added analytics, charts, and CSV exports to support business record-keeping.'
     ],
     github: 'https://github.com/ronitparmar24/digiKhata'
+  },
+  lotline: {
+    name: 'Lotline',
+    description: 'A real-time auction platform that stays correct when many people bid on the same lot at the same moment.',
+    stack: ['Node.js', 'Express', 'Socket.io', 'SQLite (node:sqlite)', 'HTML / CSS / JavaScript'],
+    features: [
+      'Processed every bid through a single writer per auction, so two bids can never both win.',
+      'Added anti-sniping: a price-moving bid in the last 30 seconds extends the auction by 30 seconds.',
+      'Pushed live prices, bid history, and countdowns to every watcher over Socket.io rooms.',
+      'Built auto-bidding, hidden reserve prices, idempotent bid IDs, and per-bidder rate limiting.',
+      'Persisted everything in SQLite so auctions survive a restart, and covered the engine with 30 automated tests and a 1,000-bid stress test.'
+    ],
+    github: 'https://github.com/ronitparmar24/Live-Auction'
+  },
+  carbonchain: {
+    name: 'Carbon-Aware Supply Chain Dashboard',
+    description: 'A HackOut’26 hackathon build that traces Scope 3 (supply chain) emissions from a simple supplier CSV.',
+    stack: ['Next.js', 'Recharts', 'FastAPI', 'Pandas', 'scikit-learn', 'Supabase PostgreSQL', 'ReportLab'],
+    features: [
+      'Calculates CO₂e per supplier from energy, transport, and materials using official emission factors.',
+      'Estimates missing values with a regression model trained on similar suppliers.',
+      'Flags unusually polluting suppliers with Isolation Forest and groups them with KMeans clustering.',
+      'Suggests similar but cleaner suppliers using cosine-similarity search.',
+      'Exports a PDF audit report and an enriched CSV, and stores run history in Supabase.'
+    ],
+    github: 'https://github.com/ronitparmar24/Hackout26'
   }
 };
 
@@ -234,7 +261,7 @@ const API_BASE_URL =
     : '/api');
 
 /**
- * Wake up the API on page load (Render free instances sleep after inactivity).
+ * Wake up the API on page load so the first real request is not a cold start.
  */
 function warmUpApi() {
   fetch(`${API_BASE_URL}/health`, { mode: 'cors' }).catch(() => {});
@@ -338,9 +365,17 @@ if (contactForm) {
         signal: AbortSignal.timeout(20000)
       });
 
-      const result = await response.json();
+      // A gateway error page is HTML, not JSON. Never surface a parser error to the visitor.
+      const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
+        if (!result.message) {
+          throw new Error(
+            response.status === 429
+              ? 'You have sent several messages already. Please try again later.'
+              : 'Could not send your message right now. Please email ronitparmar.work@gmail.com directly.'
+          );
+        }
         if (result.errors) {
           Object.entries(result.errors).forEach(([field, messages]) => {
             const target = contactForm.querySelector(`[data-error-for="${field}"]`);
@@ -355,7 +390,7 @@ if (contactForm) {
         throw new Error(result.message || 'Could not send your message.');
       }
 
-      contactStatus.textContent = result.message;
+      contactStatus.textContent = result.message || 'Thanks, your message has been sent.';
       contactStatus.classList.add('is-success');
       contactForm.reset();
       contactForm.querySelectorAll('.is-valid, .is-invalid').forEach((el) => el.classList.remove('is-valid', 'is-invalid'));
@@ -365,7 +400,9 @@ if (contactForm) {
       contactStatus.textContent =
         error.name === 'TimeoutError'
           ? 'The server is waking up. Please try once more.'
-          : error.message;
+          : error.name === 'TypeError'
+            ? 'Could not reach the server. Check your connection, or email ronitparmar.work@gmail.com directly.'
+            : error.message;
       contactStatus.classList.add('is-error');
     } finally {
       submitButton.disabled = false;
@@ -381,15 +418,24 @@ async function loadGithubRepositories() {
   const container = document.querySelector('#github-repos');
   if (!container) return;
 
+  // Repos already featured or listed on the page should not be shown twice.
+  const normalize = (url) => (url || '').toLowerCase().replace(/\/+$/, '');
+  const alreadyShown = new Set(
+    [...document.querySelectorAll('a[href^="https://github.com/ronitparmar24/"]')].map((a) => normalize(a.href))
+  );
+
   try {
-    const response = await fetch(`${API_BASE_URL}/github/repos?limit=4`);
+    const response = await fetch(`${API_BASE_URL}/github/repos?limit=20`);
     const result = await response.json();
-    if (!result.success || !Array.isArray(result.data) || result.data.length === 0) {
-      throw new Error('No repos returned');
+    const freshRepos = Array.isArray(result.data)
+      ? result.data.filter((repo) => !alreadyShown.has(normalize(repo.url))).slice(0, 4)
+      : [];
+    if (!result.success || freshRepos.length === 0) {
+      throw new Error('No new repos to show');
     }
 
     container.replaceChildren(
-      ...result.data.map((repo) => {
+      ...freshRepos.map((repo) => {
         const card = document.createElement('article');
         card.className = 'github-card';
 
@@ -480,8 +526,11 @@ loadGithubRepositories();
     'https://github.com/ronitparmar24/Cinepulse',
     'https://github.com/ronitparmar24/cinepulse',
     'https://github.com/ronitparmar24/digiKhata',
+    'https://github.com/ronitparmar24/Live-Auction',
+    'https://github.com/ronitparmar24/Hackout26',
     'https://github.com/ronitparmar24/metroflow',
     'https://github.com/ronitparmar24/BRTS-Management',
+    'https://github.com/ronitparmar24/MetroManagementSystem',
     'https://github.com/ronitparmar24/FlappyBirdV1',
     'https://github.com/ronitparmar24?tab=repositories',
     'https://github.com/ronitparmar24',
@@ -497,7 +546,7 @@ loadGithubRepositories();
 
   const STARTER_ACTIONS = [
     { label: '🌟 Featured: MetroMind AI', question: 'Tell me about his flagship project MetroMind and its ML architecture' },
-    { label: '🎬 Full-Stack: CinePulse (Postgres)', question: 'What makes CinePulse unique and how does it use PostgreSQL stored procedures?' },
+    { label: '🎬 Full-Stack: CinePulse', question: 'What makes CinePulse unique and how does its box-office prediction model work?' },
     { label: '⚡ Summarize Ronit in 30s', question: 'Summarize Ronit in 30 seconds for a recruiter' },
     { label: '💼 Fit for Full-Stack Internship?', question: 'Is Ronit a fit for a full-stack developer internship?' }
   ];
@@ -528,6 +577,9 @@ loadGithubRepositories();
   let lastFailedQuestion = null;
   let currentAbortController = null;
   let userHasScrolledUp = false;
+  // Incremented on every new question and on "clear chat", so a request that
+  // finishes after the chat was cleared cannot write into the new conversation.
+  let requestGeneration = 0;
 
   // Character counter listener
   assistantInput.addEventListener('input', () => {
@@ -598,6 +650,7 @@ loadGithubRepositories();
   }
 
   function clearSession() {
+    requestGeneration++;
     if (currentAbortController) {
       currentAbortController.abort();
       currentAbortController = null;
@@ -1348,6 +1401,22 @@ loadGithubRepositories();
       .map((t) => ({ role: t.role, content: (t.content || '').slice(0, 1200) }));
 
     currentAbortController = new AbortController();
+    const controller = currentAbortController;
+    const generation = ++requestGeneration;
+    const isCurrent = () => generation === requestGeneration;
+
+    // Watchdog: abort if the server sends nothing for CLIENT_TIMEOUT_MS.
+    // It is re-armed on every streamed chunk, so long answers are never cut off.
+    let timedOut = false;
+    let watchdog = null;
+    const armWatchdog = () => {
+      clearTimeout(watchdog);
+      watchdog = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, CLIENT_TIMEOUT_MS);
+    };
+    armWatchdog();
 
     let accumulatedText = '';
     let responseActions = [];
@@ -1372,13 +1441,17 @@ loadGithubRepositories();
           stream: true,
           sessionId
         }),
-        signal: currentAbortController.signal
+        signal: controller.signal
       });
+      armWatchdog();
 
       if (!response.ok) {
+        clearTimeout(watchdog);
         typingBubble.remove();
         const errJson = await response.json().catch(() => null);
-        handleQueryError(errJson?.message || 'The assistant could not complete your request right now.', question);
+        if (isCurrent()) {
+          handleQueryError(errJson?.message || 'The assistant could not complete your request right now.', question);
+        }
         return;
       }
 
@@ -1393,6 +1466,7 @@ loadGithubRepositories();
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          armWatchdog();
 
           buffer += decoder.decode(value, { stream: true });
           const events = buffer.split('\n\n');
@@ -1473,10 +1547,11 @@ loadGithubRepositories();
       }
 
       // Finalize completed response
+      clearTimeout(watchdog);
       typingBubble.remove();
       caretSpan?.remove();
 
-      if (accumulatedText) {
+      if (accumulatedText && isCurrent()) {
         const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         conversation.push({
           role: 'assistant',
@@ -1491,11 +1566,18 @@ loadGithubRepositories();
         renderConversation();
       }
     } catch (err) {
+      clearTimeout(watchdog);
       typingBubble.remove();
       caretSpan?.remove();
 
-      if (err.name === 'AbortError') {
-        // User clicked stop generating or client disconnected
+      if (!isCurrent()) {
+        // The chat was cleared while this request was running: drop the result.
+        botBubble?.remove();
+      } else if (err.name === 'AbortError' && timedOut) {
+        botBubble?.remove();
+        handleQueryError('That question took too long to answer. Try again, or email Ronit directly.', question);
+      } else if (err.name === 'AbortError') {
+        // User clicked "Stop generating": keep whatever was streamed so far
         if (accumulatedText) {
           const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           conversation.push({
@@ -1510,14 +1592,15 @@ loadGithubRepositories();
           renderConversation();
         }
       } else {
-        const isTimeout = err.name === 'TimeoutError';
-        const msg = isTimeout
-          ? 'That question took too long to answer. Try retrying or emailing Ronit directly.'
+        botBubble?.remove();
+        const msg = err.name === 'TypeError'
+          ? 'The assistant could not connect right now. Please try again in a moment.'
           : err.message || 'The assistant could not connect right now. Please try again in a moment.';
         handleQueryError(msg, question);
       }
     } finally {
-      currentAbortController = null;
+      clearTimeout(watchdog);
+      if (currentAbortController === controller) currentAbortController = null;
       assistantInput.disabled = false;
       if (stopBtn) stopBtn.hidden = true;
       if (sendBtn) sendBtn.hidden = false;
@@ -1548,6 +1631,12 @@ loadGithubRepositories();
     retryBtn.addEventListener('click', () => {
       errorBubble.remove();
       if (lastFailedQuestion) {
+        // The failed question is still the last turn; drop it so the retry
+        // does not show (and send) the same question twice.
+        const lastTurn = conversation[conversation.length - 1];
+        if (lastTurn?.role === 'user' && lastTurn.content === lastFailedQuestion) {
+          conversation.pop();
+        }
         submitQuestion(lastFailedQuestion);
       }
     });

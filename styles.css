@@ -1486,3 +1486,31 @@ html.motion-paused .assistant-fab:hover,
   }
 }
 
+
+/* ── Project visuals: Lotline (live auction) & Carbon-Aware Supply Chain ── */
+.auction-visual{background:#f1d6c4;color:#5d2f1d}
+.auction-rings{position:absolute;width:420px;height:420px;right:-140px;top:-150px;border-radius:50%;border:1px solid #d9a98d;box-shadow:0 0 0 36px #0000,0 0 0 37px #d9a98d99,0 0 0 78px #0000,0 0 0 79px #d9a98d66}
+.auction-window{position:absolute;left:50%;top:54%;width:min(272px,84%);transform:translate(-50%,-50%) rotate(-6deg);border-radius:10px;background:#fffaf6;box-shadow:0 15px 30px #5d2f1d22;padding:16px 18px;transition:transform .5s}
+.project-visual:hover .auction-window{transform:translate(-50%,-52%) rotate(-2deg)}
+.auction-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:800;letter-spacing:.6px}
+.auction-live{font-size:7px;letter-spacing:.8px;color:#b4421f;background:#fbe1d6;padding:3px 6px;border-radius:4px}
+.auction-lot{display:block;font-size:7px;letter-spacing:1px;color:#9a6b55;margin-top:12px}
+.auction-price{display:block;font-size:26px;letter-spacing:-1px;line-height:1.1;margin-top:3px}
+.auction-clock{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.auction-extend{font-size:7px;font-weight:700;letter-spacing:.5px;color:#fff;background:#c75a33;padding:3px 6px;border-radius:4px}
+.auction-bids{list-style:none;margin:11px 0 0;padding:9px 0 0;border-top:1px dashed #e7c8b6;display:grid;gap:5px}
+.auction-bids li{display:flex;justify-content:space-between;font-size:8px;color:#8a5a45}
+.auction-bids li:first-child{color:#5d2f1d;font-weight:700}
+.carbon-visual{background:#cfe2d6;color:#21463a}
+.carbon-contours{position:absolute;inset:-40%;background:repeating-radial-gradient(circle at 30% 40%,#0000 0 22px,#9fc2ae66 22px 23px);opacity:.8}
+.carbon-window{position:absolute;left:50%;top:54%;width:min(276px,84%);transform:translate(-50%,-50%) rotate(5deg);border-radius:10px;background:#f8fcf9;box-shadow:0 15px 30px #21463a22;padding:16px 18px;transition:transform .5s}
+.project-visual:hover .carbon-window{transform:translate(-50%,-52%) rotate(1deg)}
+.carbon-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:800}
+.carbon-top span:last-child{font-weight:500;color:#5f8a77}
+.carbon-label{display:block;font-size:7px;letter-spacing:1px;color:#5f8a77;margin-top:12px}
+.carbon-bars{display:grid;gap:7px;margin-top:9px}
+.carbon-bars>div{display:grid;grid-template-columns:82px 1fr;align-items:center;gap:8px;font-size:8px;color:#3c6656}
+.carbon-bars i{display:block;height:7px;width:var(--w);border-radius:4px;background:#7fae96}
+.carbon-bars .carbon-flag{color:#9b3b2a;font-weight:700}
+.carbon-bars .carbon-flag i{background:#d0654c}
+.carbon-footer{display:flex;justify-content:space-between;margin-top:12px;padding-top:9px;border-top:1px solid #dcebe2;font-size:7px;color:#4f7c69}

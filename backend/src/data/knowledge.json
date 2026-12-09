@@ -7,7 +7,7 @@
       "degree": "B.Tech in Information Technology (3rd year)",
       "institution": "LJ Institute of Engineering & Technology (LJIET / LJ University), Ahmedabad",
       "cgpa": "8.41 / 10",
-      "status": "Currently pursuing (Expected graduation: 2026)"
+      "status": "Currently in 3rd year"
     },
     "freelanceExperience": {
       "years": "3+ years",
@@ -32,12 +32,13 @@
       "github": "https://github.com/ronitparmar24",
       "linkedin": "https://linkedin.com/in/ronit-parmar",
       "resumeUrl": "./assets/Ronit_Parmar_Resume.pdf",
-      "portfolioUrl": "https://ronitparmar.vercel.app/"
+      "portfolioUrl": "https://ronit-parmar-portfolio.vercel.app/"
     }
   },
   "skills": {
     "frontend": [
       "React.js",
+      "Next.js",
       "Vite",
       "TypeScript",
       "Modern JavaScript (ES6+)",
@@ -50,7 +51,9 @@
     "backend": [
       "Node.js",
       "Express.js",
+      "Socket.io (real-time WebSockets)",
       "Python",
+      "FastAPI",
       "Flask",
       "Django REST Framework",
       "RESTful API Design & Best Practices",
@@ -58,46 +61,51 @@
       "Serverless Functions (Vercel Functions)"
     ],
     "databases": [
-      "MongoDB & Mongoose (Document databases, aggregation pipelines)",
-      "PostgreSQL (Relational modeling, PL/pgSQL stored procedures)",
+      "MongoDB & Mongoose",
+      "PostgreSQL & Supabase (SQL migrations, PL/pgSQL)",
       "MySQL (Queries, joins, indexing)",
-      "SQLite (Local storage, testing)"
+      "SQLite (embedded storage)"
     ],
     "toolsAndPractices": [
       "Git & GitHub (Version control, branching, PR workflows)",
       "Vercel Deployment & Serverless hosting",
+      "Docker Compose (MetroMind local stack)",
       "Cloudflare Turnstile (Bot protection)",
       "Postman (API testing & documentation)",
       "3-Tier Architecture & Clean Code",
       "Rate Limiting & Security Hardening (Helmet, CORS)",
-      "scikit-learn (Machine Learning crowd density models)"
+      "Automated testing (Node test runner)",
+      "scikit-learn & pandas (regression, classification, clustering, anomaly detection)"
     ]
   },
   "projects": [
     {
       "id": "metromind",
       "name": "MetroMind",
-      "tagline": "Intelligent Smart Metro Ticketing Platform with ML Crowd Prediction",
-      "problem": "Urban metro commuters endure long ticket counter queues and face unpredictable train congestion during peak hours without real-time density guidance.",
+      "tagline": "Intelligent metro ticketing platform with ML crowd prediction",
+      "problem": "Metro commuters queue for tickets and cannot see how crowded stations and trains will be at peak hours.",
       "stack": [
         "React",
         "Vite",
         "Node.js",
         "Express",
-        "Django REST",
         "MongoDB Atlas",
+        "JWT",
+        "Django REST",
         "scikit-learn",
+        "pandas",
+        "Docker Compose",
         "Vercel"
       ],
       "features": [
-        "Digital metro ticket booking with QR pass generation",
-        "commuter crowd density prediction powered by scikit-learn ML models",
-        "Dynamic fare calculation based on station distance and train schedules",
-        "Dual-backend architecture separating ML analytics from transactional bookings",
-        "Clean, responsive commuter dashboard built with React and Vite"
+        "React (Vite) single-page app with 24 feature pages, Recharts charts and a PWA manifest",
+        "Node.js/Express \"Product API\" with JWT auth, 11 Mongoose models, a fare engine, QR tickets, PDF passes and CO2-savings calculation",
+        "Django REST \"Intelligence API\" with a scikit-learn pipeline for crowd-count regression and crowd-level classification, plus analytics heatmaps and peak-hour charts",
+        "API gateway pattern: the React app only talks to Node, which calls Django server-to-server and stores prediction results in MongoDB as an audit trail",
+        "Four Jupyter notebooks covering EDA, regression, classification and an MLP comparison; one-command local startup with Docker Compose"
       ],
-      "role": "Solo full-stack engineer: designed database schemas, built React UI, developed Express ticketing service, and trained the Django REST ML crowd prediction microservice.",
-      "challenges": "Decoupling the ML prediction service from transaction processing to prevent data-heavy machine learning queries from slowing down high-volume ticket checkouts.",
+      "role": "Built the React interfaces, integrated the Node.js/Express and Django REST backends, and deployed the live app on Vercel through a Git/GitHub workflow.",
+      "challenges": "Keeping data-heavy ML predictions in a separate Django service so they never slow down ticket booking in the Node API, while the browser only ever talks to one backend.",
       "liveUrl": "https://metro-mind-lemon.vercel.app/",
       "githubUrl": "https://github.com/ronitparmar24/MetroMind",
       "isFlagship": true
@@ -105,99 +113,195 @@
     {
       "id": "cinepulse",
       "name": "CinePulse",
-      "tagline": "Cinema Discovery & Personalized Watchlist Hub",
-      "problem": "Casual moviegoers find mainstream movie portals ad-heavy, slow, and lacking unified personal watchlist curation across genres.",
+      "tagline": "Movie discovery and box-office prediction platform",
+      "problem": "Movie fans juggle separate apps for discovery, watchlists, ratings and release hype, and box-office predictions online rarely show how accurate they are.",
       "stack": [
+        "Next.js",
         "React",
-        "Vite",
-        "Node.js",
-        "Express",
-        "PostgreSQL",
+        "TypeScript",
+        "SQLite",
+        "Supabase (PostgreSQL)",
         "PL/pgSQL",
+        "Python (model training)",
         "TMDB API",
         "Vercel"
       ],
       "features": [
-        "Real-time movie and TV series search powered by TMDB API proxy",
-        "Personalized watchlist and favorites curation stored in PostgreSQL",
-        "PL/pgSQL stored procedures for relational data integrity and swift query execution",
-        "Rich modal cards with trailers, release details, and actor filmography",
-        "Dark-mode cinema aesthetic with smooth UI micro-animations"
+        "Movie rooms with a unified score card that combines the model forecast, community sentiment and a personal Taste Match",
+        "Taste DNA engine that builds a taste archetype from genre, era and rating patterns (needs at least 5 ratings)",
+        "Box-office prediction: a rule-based cold-start engine plus a trained ridge regression and Platt-calibrated logistic regression model, trained with a Python script",
+        "Every prediction is logged when it is shown and later scored with Brier scores on an in-app accuracy page",
+        "Dual database layer: zero-setup local SQLite, or Supabase PostgreSQL + Auth with versioned SQL migrations",
+        "Group features: Movie Night rooms joined with a 6-character code and decided by Borda-count voting, and private Watch Circles"
       ],
-      "role": "Architected the relational PostgreSQL schemas, authored stored procedures in PL/pgSQL, implemented Express proxy caching, and built the sleek React movie interface.",
-      "challenges": "Optimizing TMDB API rate-limited queries while keeping user custom lists synchronized in PostgreSQL with zero UI lag.",
+      "role": "Full-stack developer: built the Next.js/TypeScript app, the prediction and Taste DNA engines, and the SQLite/PostgreSQL data layer.",
+      "challenges": "Keeping one codebase working on both SQLite and Supabase PostgreSQL, and keeping the rule-based engine and the trained model clearly separate.",
       "liveUrl": "https://cinepulse-kohl.vercel.app/",
       "githubUrl": "https://github.com/ronitparmar24/Cinepulse",
       "isFlagship": true
     },
     {
-      "id": "digikhata",
-      "name": "DigiKhata",
-      "tagline": "Digital Ledger & Accounts Management for Small Merchants",
-      "problem": "Small shopkeepers and freelance vendors rely on paper ledgers (bahi-khata), risking misplaced records, calculation errors, and missed credit collections.",
+      "id": "lotline",
+      "name": "Lotline (Live Auction Platform)",
+      "tagline": "Real-time auction engine that stays correct under concurrent bidding",
+      "problem": "When many people bid on the same lot at the same moment, a naive auction can accept two winning bids or end at the wrong time.",
       "stack": [
-        "React",
         "Node.js",
         "Express",
-        "MongoDB",
-        "Mongoose",
-        "CSS Modules"
+        "Socket.io",
+        "SQLite (node:sqlite)",
+        "HTML",
+        "CSS",
+        "JavaScript"
       ],
       "features": [
-        "Credit and debit transaction logging with balance calculations",
-        "Customer debt records with reminder timestamp tracking",
-        "Exportable account transaction histories and summaries",
-        "Robust input validation to prevent financial discrepancy records"
+        "Single writer per auction: each bid runs as one synchronous step, so two bids can never both win (tested with 500 simultaneous HTTP bids)",
+        "Anti-sniping: a price-moving bid with 30 seconds or less left extends the auction by 30 seconds",
+        "Live price, bid history, countdown and watcher count over Socket.io rooms, batched to at most 10 updates per second",
+        "Auto-bidding, hidden reserve prices, scheduled lots, idempotent bid IDs and per-bidder token-bucket rate limiting",
+        "Durable SQLite storage that survives restarts, an invariant checker, a System page with latency metrics, a stress test of up to 1,000 simultaneous bids, and 30 automated tests"
       ],
-      "role": "Full-stack developer: formulated the ledger accounting schema in MongoDB, engineered Express CRUD endpoints, and built an intuitive mobile-friendly bookkeeping UI.",
-      "challenges": "Ensuring transactional consistency during rapid balance ledger entries without race conditions in MongoDB.",
+      "role": "Designed and built the bidding engine, real-time layer, storage and test suite.",
+      "challenges": "Guaranteeing exactly one winner and a fair ending when hundreds of bids arrive at once, and documenting how the design would scale to 50,000 concurrent auctions.",
+      "liveUrl": null,
+      "githubUrl": "https://github.com/ronitparmar24/Live-Auction",
+      "isFlagship": false
+    },
+    {
+      "id": "carbonchain",
+      "name": "Carbon-Aware Supply Chain Dashboard (HackOut’26)",
+      "tagline": "Scope 3 emissions tracing with ML, built for the HackOut’26 hackathon",
+      "problem": "Companies must report supply-chain (Scope 3) emissions, but supplier data is scattered, incomplete and hard to audit.",
+      "stack": [
+        "Next.js",
+        "Recharts",
+        "FastAPI",
+        "Pandas",
+        "scikit-learn",
+        "Supabase (PostgreSQL)",
+        "ReportLab"
+      ],
+      "features": [
+        "CSV upload of suppliers; CO2e calculated from energy, transport and materials using UK government and US EPA emission factors",
+        "Missing values estimated with a regression model",
+        "Outlier suppliers flagged with Isolation Forest and grouped with KMeans clustering",
+        "Cleaner alternative suppliers suggested with cosine-similarity search",
+        "Interactive dashboard, PDF audit report, enriched CSV export and run history in Supabase"
+      ],
+      "role": "Hackathon project for HackOut’26 (Unstop, September 2026).",
+      "challenges": "Using ML only where it adds value (imputation, anomaly detection, clustering, recommendations) while keeping the emission maths as transparent formulas.",
+      "liveUrl": null,
+      "githubUrl": "https://github.com/ronitparmar24/Hackout26",
+      "isFlagship": false
+    },
+    {
+      "id": "digikhata",
+      "name": "DigiKhata",
+      "tagline": "Digital business ledger for small shops and SMEs",
+      "problem": "Small shopkeepers rely on paper ledgers (bahi khata), which leads to calculation errors and forgotten credit collections.",
+      "stack": [
+        "Python",
+        "Streamlit",
+        "SQLite",
+        "smtplib (email alerts)",
+        "CSV export"
+      ],
+      "features": [
+        "Credit and debit ledger with automatic per-customer balances and a supplier balance view",
+        "Automated payment reminders that escalate at day 10, day 20 and day 30+ (WhatsApp/SMS message templates)",
+        "Inventory tracking with low-stock email alerts sent over SMTP",
+        "Sales charts, date filters and one-click CSV backups"
+      ],
+      "role": "Built the Streamlit interface, the SQLite schema, the reminder logic and the email alerts.",
+      "challenges": "Turning a paper-ledger workflow into something a non-technical shopkeeper can use without training.",
       "liveUrl": null,
       "githubUrl": "https://github.com/ronitparmar24/digiKhata",
       "isFlagship": false
     },
     {
-      "id": "brts-management",
-      "name": "BRTS Management System",
-      "tagline": "Bus Rapid Transit System Route & Schedule Optimization",
-      "problem": "City commuters face difficulty identifying direct bus corridors, transfer stations, and accurate transit schedules across urban networks.",
+      "id": "metroflow",
+      "name": "MetroFlow",
+      "tagline": "Metro ticket booking web app",
+      "problem": "Practising a complete web booking system with accounts, wallets and an admin view.",
       "stack": [
         "Python",
         "Flask",
         "MySQL",
         "HTML5",
         "CSS3",
-        "JavaScript"
+        "JavaScript",
+        "ReportLab",
+        "qrcode"
       ],
       "features": [
-        "Comprehensive corridor and bus station mapping with route search",
-        "Timetable scheduling and estimated arrival calculation across stops",
-        "Administrator panel for managing bus fleets, drivers, and route additions",
-        "Relational MySQL database managing stations, routes, and transit passes"
+        "Registration and login with SHA-256 hashed passwords",
+        "Ticket booking with a peak/off-peak fare calculator, digital wallet and metro card",
+        "Monthly passes (Basic, Premium, Unlimited), PDF and QR-code tickets",
+        "Admin dashboard with travel analytics and charts, plus light/dark themes"
       ],
-      "role": "Developed the Flask routing server, designed the relational MySQL database schema, and implemented multi-stop transit lookup algorithms.",
-      "challenges": "Structuring complex relational joins across buses, routes, and transit stops without degrading search query response times.",
+      "role": "Built the Flask REST routes, MySQL database layer and the HTML/CSS/JS dashboards.",
+      "challenges": "Keeping fare, wallet and pass rules consistent across user and admin views.",
+      "liveUrl": null,
+      "githubUrl": "https://github.com/ronitparmar24/metroflow",
+      "isFlagship": false
+    },
+    {
+      "id": "brts-management",
+      "name": "BRTS Management",
+      "tagline": "Console-based BRTS transit and smart-card system in Java",
+      "problem": "Modelling how a city bus rapid transit system handles fares, passes and gate entry.",
+      "stack": [
+        "Java"
+      ],
+      "features": [
+        "Stops mapped onto a 2D coordinate grid; fares estimated from distance (₹10 to ₹35)",
+        "Student concession cards (age 22 or under) and 1-month / 3-month commuter cards",
+        "Tap-in / tap-out gate logic that prevents double entry, with wallet recharge and exit-fare deduction"
+      ],
+      "role": "Wrote the Java program, its fare logic and the card and gate state handling.",
+      "challenges": "Modelling gate entry and exit as a simple, reliable state machine.",
       "liveUrl": null,
       "githubUrl": "https://github.com/ronitparmar24/BRTS-Management",
       "isFlagship": false
     },
     {
-      "id": "flappy-bird",
-      "name": "Flappy Bird Recreation (FlappyBirdV1)",
-      "tagline": "Classic Arcade Physics & Collision Engine",
-      "problem": "Exploring foundational game loops, kinematic physics equations, and high-frequency collision detection in native programming environments.",
+      "id": "metro-management-system",
+      "name": "Metro Management System",
+      "tagline": "Role-based metro ticketing system in Java and MySQL",
+      "problem": "Practising a larger Java application with database storage, roles and routing.",
       "stack": [
         "Java",
-        "Java Swing / AWT",
-        "OOP Principles"
+        "MySQL"
       ],
       "features": [
-        "Kinematic gravity and jump acceleration physics model",
-        "Bounding-box collision detection for obstacles and floor boundaries",
-        "Persistent high score tracker and state machine (Start, Playing, Game Over)",
-        "Sprite animation rendering running at 60 FPS"
+        "Role-based access for User, Admin and Support",
+        "Dynamic fares, MetroCard auto-recharge and monthly passes",
+        "BFS shortest-path routing between stations",
+        "Support tickets, station facilities, audit logging and CSV export",
+        "SHA-256 password hashing and brute-force protection"
       ],
-      "role": "Implemented OOP game architecture, physics equations, collision detection logic, and high score persistence.",
-      "challenges": "Eliminating frame-rate stuttering and input lag on jump trigger events to ensure pixel-perfect collision precision.",
+      "role": "Wrote the Java application and its MySQL integration.",
+      "challenges": "Organising many features and roles cleanly in a single Java program.",
+      "liveUrl": null,
+      "githubUrl": "https://github.com/ronitparmar24/MetroManagementSystem",
+      "isFlagship": false
+    },
+    {
+      "id": "flappy-bird",
+      "name": "Flappy Bird clone (FlappyBirdV1)",
+      "tagline": "Java Swing arcade game",
+      "problem": "Learning game loops, event handling and collision detection in Java.",
+      "stack": [
+        "Java",
+        "Java Swing"
+      ],
+      "features": [
+        "Game loop driven by a Swing Timer",
+        "Keyboard controls with KeyListener",
+        "Collision detection against pipes and the ground"
+      ],
+      "role": "Wrote the game in Java Swing.",
+      "challenges": "Getting the game loop, controls and collisions to feel responsive.",
       "liveUrl": null,
       "githubUrl": "https://github.com/ronitparmar24/FlappyBirdV1",
       "isFlagship": false
@@ -205,50 +309,83 @@
   ],
   "achievements": [
     {
-      "title": "2nd Runner-Up — Prompt Craft Competition",
-      "event": "Lakshya 2.0 (National-level Technical Symposium)",
-      "year": "2024",
-      "description": "Secured 2nd Runner-Up position in Prompt Craft, competing against top university students in multi-step AI prompt engineering, reasoning workflows, and LLM output steering under strict time constraints."
+      "title": "Participant — HackOut’26 hackathon",
+      "event": "HackOut’26 (Unstop)",
+      "year": "2026 (September)",
+      "description": "Entered with the Carbon-Aware Supply Chain Dashboard, a Scope 3 emissions tool that uses ML to flag outlier suppliers and suggest cleaner ones."
     },
     {
-      "title": "Research Paper Presentation — Swarm Intelligence",
-      "event": "ICRAET (International Conference on Recent Advances in Engineering & Technology)",
-      "year": "2024",
-      "description": "Authored and presented academic research on Swarm Intelligence algorithms and collaborative agent optimization models for distributed computational problem-solving."
+      "title": "2nd Runner-Up — Prompt Craft",
+      "event": "Lakshya 2.0 TechFest, L.D. College of Engineering",
+      "year": "2026 (April)",
+      "description": "Placed 2nd Runner-Up in the Prompt Craft competition."
+    },
+    {
+      "title": "Research presentation — Swarm intelligence",
+      "event": "ICRAET 2026",
+      "year": "2026",
+      "description": "Presented research on swarm intelligence and multi-agent AI systems for autonomous drone coordination."
     }
   ],
   "certifications": [
     {
-      "name": "Web Development Specialization",
-      "issuer": "Coursera / FreeCodeCamp",
-      "topics": "HTML5, CSS3, Modern JavaScript, RESTful architectures"
+      "name": "AI for All: From Basics to GenAI Practice",
+      "issuer": "NVIDIA",
+      "issued": "Dec 2026",
+      "topics": "Generative AI, Artificial Intelligence"
     },
     {
-      "name": "Python & Data Structures",
-      "issuer": "NPTEL / Coursera",
-      "topics": "Python programming, object-oriented concepts, algorithms"
+      "name": "Generative AI: Introduction and Applications",
+      "issuer": "IBM",
+      "issued": "Jun 2026",
+      "topics": "Generative AI, LLMs, prompt engineering, AI ethics"
     },
     {
-      "name": "Database Management Systems (DBMS)",
-      "issuer": "LJIET Academic Curriculum",
-      "topics": "Relational algebra, SQL, indexing, normalization, transactions"
+      "name": "Advanced Relational Database and SQL",
+      "issuer": "Coursera",
+      "issued": "Jun 2026",
+      "topics": "SQL, relational databases, stored procedures, triggers"
+    },
+    {
+      "name": "Exploratory Data Analysis for Machine Learning",
+      "issuer": "IBM (Coursera)",
+      "issued": "May 2026",
+      "topics": "Data analysis, data cleaning, visualisation, Python"
+    },
+    {
+      "name": "Introduction to HTML, CSS & JavaScript",
+      "issuer": "IBM (Coursera)",
+      "issued": "Dec 2025",
+      "topics": "HTML, CSS, JavaScript, responsive web pages"
+    },
+    {
+      "name": "Inheritance and Data Structures in Java",
+      "issuer": "University of Pennsylvania (Coursera)",
+      "issued": "Aug 2025",
+      "topics": "Java, inheritance, data structures"
+    },
+    {
+      "name": "Introduction to Java",
+      "issuer": "LearnQuest (Coursera)",
+      "issued": "Dec 2024",
+      "topics": "Core Java, object-oriented programming"
     }
   ],
   "faq": [
     {
       "category": "experience",
       "question": "Does Ronit have full-time corporate work experience?",
-      "answer": "No. Ronit is currently a 3rd-year B.Tech Information Technology student at LJ University (CGPA 8.41/10). He brings 3+ years of professional freelance video editing experience alongside multiple production-ready full-stack software applications (MetroMind, CinePulse, DigiKhata)."
+      "answer": "No. Ronit is currently a 3rd-year B.Tech Information Technology student at LJ University (CGPA 8.41/10). He brings 3+ years of freelance video editing experience alongside full-stack projects such as MetroMind, CinePulse and Lotline."
     },
     {
       "category": "internship",
       "question": "What kind of internships is Ronit looking for?",
-      "answer": "Ronit is looking for Full-Stack Developer, Frontend Developer, or Web Developer internships where he can build scalable user interfaces (React/TypeScript) and robust backends (Node.js/Express, Python/Django REST/Flask, PostgreSQL/MongoDB). His start date and schedule are flexible."
+      "answer": "Ronit is looking for Full-Stack Developer, Frontend Developer, or Web Developer internships where he can build user interfaces (React, Next.js, TypeScript) and backends (Node.js/Express, Python with Django REST, Flask or FastAPI, PostgreSQL/MongoDB). His start date and schedule are flexible."
     },
     {
       "category": "flagship",
       "question": "What is the best project to look at first?",
-      "answer": "MetroMind is Ronit's flagship project. It is a full-stack smart metro ticketing platform with a dual-backend architecture: Django REST with scikit-learn for ML crowd density prediction, plus Node.js/Express with MongoDB for commuter bookings and digital passes."
+      "answer": "MetroMind is Ronit’s flagship project: a metro ticketing platform with a React frontend, a Node.js/Express API (JWT, MongoDB) and a separate Django REST service that runs scikit-learn crowd predictions. CinePulse (Next.js, TypeScript, box-office prediction) and Lotline (real-time auctions with Socket.io) are strong follow-ups."
     },
     {
       "category": "contact",

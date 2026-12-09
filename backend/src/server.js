@@ -10,7 +10,7 @@ const server = app.listen(env.PORT, '0.0.0.0', () => {
 /**
  * The database connects after the server starts listening.
  *
- * Why this order: Render's health check must get a response quickly or the
+ * Why this order: a host's health check must get a response quickly or the
  * deploy is marked failed. If Atlas is slow or briefly unreachable, the API
  * should still boot and report `database: "disconnected"` on /api/health rather
  * than crash-loop. Mongoose buffers queries and retries in the background.

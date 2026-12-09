@@ -73,8 +73,11 @@ export const ALLOWED_URL_SET = new Set([
   'https://github.com/ronitparmar24/Cinepulse',
   'https://github.com/ronitparmar24/cinepulse',
   'https://github.com/ronitparmar24/digiKhata',
+  'https://github.com/ronitparmar24/Live-Auction',
+  'https://github.com/ronitparmar24/Hackout26',
   'https://github.com/ronitparmar24/metroflow',
   'https://github.com/ronitparmar24/BRTS-Management',
+  'https://github.com/ronitparmar24/MetroManagementSystem',
   'https://github.com/ronitparmar24/FlappyBirdV1',
   'https://github.com/ronitparmar24?tab=repositories',
   'https://github.com/ronitparmar24',
@@ -88,20 +91,26 @@ export const ALLOWED_URL_SET = new Set([
   '#journey'
 ]);
 
+/** Compact project summary used by the chat's rich project cards. */
+function projectCard(id, overrides = {}) {
+  const proj = PROJECTS[id];
+  return {
+    id,
+    name: overrides.name || proj.name,
+    tagline: proj.tagline,
+    stack: proj.confirmedStack.slice(0, 7),
+    liveUrl: proj.liveUrl,
+    githubUrl: proj.githubUrl
+  };
+}
+
 export const VERIFIED_ACTIONS = {
   'metromind-live': {
     id: 'metromind-live',
     label: 'Launch MetroMind ↗',
     url: 'https://metro-mind-lemon.vercel.app/',
     type: 'live',
-    project: {
-      id: 'metromind',
-      name: 'MetroMind',
-      tagline: 'Smart Metro Ticketing with ML Crowd Prediction',
-      stack: ['React', 'Vite', 'Node.js', 'Express', 'Django REST', 'MongoDB Atlas', 'scikit-learn'],
-      liveUrl: 'https://metro-mind-lemon.vercel.app/',
-      githubUrl: 'https://github.com/ronitparmar24/MetroMind'
-    }
+    project: projectCard('metromind')
   },
   'metromind-github': {
     id: 'metromind-github',
@@ -114,14 +123,7 @@ export const VERIFIED_ACTIONS = {
     label: 'Launch CinePulse ↗',
     url: 'https://cinepulse-kohl.vercel.app/',
     type: 'live',
-    project: {
-      id: 'cinepulse',
-      name: 'CinePulse',
-      tagline: 'Cinema Discovery & Watchlist Hub',
-      stack: ['React', 'Vite', 'Node.js', 'Express', 'PostgreSQL', 'PL/pgSQL', 'TMDB API'],
-      liveUrl: 'https://cinepulse-kohl.vercel.app/',
-      githubUrl: 'https://github.com/ronitparmar24/Cinepulse'
-    }
+    project: projectCard('cinepulse')
   },
   'cinepulse-github': {
     id: 'cinepulse-github',
@@ -129,19 +131,32 @@ export const VERIFIED_ACTIONS = {
     url: 'https://github.com/ronitparmar24/Cinepulse',
     type: 'github'
   },
+  'lotline-github': {
+    id: 'lotline-github',
+    label: 'Lotline GitHub ↗',
+    url: 'https://github.com/ronitparmar24/Live-Auction',
+    type: 'github',
+    project: projectCard('lotline', { name: 'Lotline' })
+  },
+  'carbonchain-github': {
+    id: 'carbonchain-github',
+    label: 'Carbon Dashboard GitHub ↗',
+    url: 'https://github.com/ronitparmar24/Hackout26',
+    type: 'github',
+    project: projectCard('carbonchain', { name: 'Carbon-Aware Supply Chain' })
+  },
   'digikhata-github': {
     id: 'digikhata-github',
     label: 'DigiKhata GitHub ↗',
     url: 'https://github.com/ronitparmar24/digiKhata',
     type: 'github',
-    project: {
-      id: 'digikhata',
-      name: 'DigiKhata',
-      tagline: 'Digital Ledger for Small Merchants',
-      stack: ['React', 'Node.js', 'Express', 'MongoDB'],
-      liveUrl: null,
-      githubUrl: 'https://github.com/ronitparmar24/digiKhata'
-    }
+    project: projectCard('digikhata')
+  },
+  'metroflow-github': {
+    id: 'metroflow-github',
+    label: 'MetroFlow GitHub ↗',
+    url: 'https://github.com/ronitparmar24/metroflow',
+    type: 'github'
   },
   'brts-github': {
     id: 'brts-github',
@@ -149,16 +164,16 @@ export const VERIFIED_ACTIONS = {
     url: 'https://github.com/ronitparmar24/BRTS-Management',
     type: 'github'
   },
+  'metro-management-github': {
+    id: 'metro-management-github',
+    label: 'Metro Management System GitHub ↗',
+    url: 'https://github.com/ronitparmar24/MetroManagementSystem',
+    type: 'github'
+  },
   'flappy-github': {
     id: 'flappy-github',
     label: 'FlappyBird GitHub ↗',
     url: 'https://github.com/ronitparmar24/FlappyBirdV1',
-    type: 'github'
-  },
-  'metroflow-github': {
-    id: 'metroflow-github',
-    label: 'MetroFlow GitHub ↗',
-    url: 'https://github.com/ronitparmar24/metroflow',
     type: 'github'
   },
   'github-all': {
@@ -201,6 +216,28 @@ export const VERIFIED_ACTIONS = {
   }
 };
 
+const listCertifications = () =>
+  MILESTONES_AND_CERTS.certifications.map((c) => `${c.name} (${c.issuer}, ${c.issued})`).join('; ');
+
+const listAchievements = () =>
+  MILESTONES_AND_CERTS.achievements.map((a) => `${a.title} at ${a.event} (${a.year}): ${a.description}`).join('\n');
+
+/** One retrieval document per project, generated from knowledge.json so the two never drift apart. */
+const projectDocuments = knowledgeData.projects.map((proj) => ({
+  id: `proj-${proj.id}`,
+  title: `${proj.name} - ${proj.tagline}`,
+  category: 'project',
+  content: `${proj.name.toUpperCase()}${proj.isFlagship ? ' (Flagship Project)' : ''}:
+Summary: ${proj.tagline}.
+Problem: ${proj.problem}
+Stack: ${proj.stack.join(', ')}.
+Features: ${proj.features.join('; ')}.
+Ronit's Role: ${proj.role}
+Key Challenge: ${proj.challenges}
+${proj.liveUrl ? `Live URL: ${proj.liveUrl}` : 'Live URL: none (source code only)'}
+GitHub: ${proj.githubUrl}`
+}));
+
 // Build documents for BM25 retrieval
 const knowledgeDocuments = [
   {
@@ -211,15 +248,16 @@ const knowledgeDocuments = [
 Ronit's official verified résumé is available for direct download on this portfolio as a PDF document (Ronit_Parmar_Resume.pdf) via the hero section button and assistant action chips.
 Summary of Verified Résumé Credentials:
 - Candidate Profile: Full-Stack Developer Intern candidate based in Ahmedabad, Gujarat, India. Contact: ronitparmar.work@gmail.com | +91 9265778781 | GitHub: https://github.com/ronitparmar24 | LinkedIn: https://linkedin.com/in/ronit-parmar | Portfolio: ronit-parmar-portfolio.vercel.app.
-- Education: B.Tech in Information Technology Engineering at LJ Institute of Engineering and Technology (LJIET / LJ University), Ahmedabad. Currently in 3rd Year (graduating 2026), CGPA: 8.41 / 10. Relevant Coursework: Full Stack Development, DBMS, Python & Data Science, Theory of Computation.
-- Technical Skills: JavaScript (ES6+), TypeScript, Python, Java, SQL, React.js, Vite, HTML5, CSS3, Responsive Web Design, Component-Based UI, DOM Manipulation, Node.js, Express.js, REST API Design, Django REST Framework, Flask, 3-Tier Architecture, MySQL, PostgreSQL, MongoDB, Schema Design, CRUD, Git, GitHub, Vercel, scikit-learn.
+- Education: B.Tech in Information Technology Engineering at LJ Institute of Engineering and Technology (LJIET / LJ University), Ahmedabad. Currently in 3rd Year, CGPA: 8.41 / 10. Relevant Coursework: Full Stack Development, DBMS, Python & Data Science, Theory of Computation.
+- Technical Skills: JavaScript (ES6+), TypeScript, Python, Java, SQL, React.js, Vite, HTML5, CSS3, Responsive Web Design, Component-Based UI, DOM Manipulation, Node.js, Express.js, REST API Design, Django REST Framework, Flask, 3-Tier Architecture, MySQL, PostgreSQL, MongoDB, Schema Design, CRUD, Git, GitHub, Vercel, pandas, NumPy, scikit-learn.
 - Highlighted Projects:
   1. MetroMind: Intelligent Metro Ticketing Platform (Live App, React.js, Node.js/Express, Django REST, REST APIs, Vercel, scikit-learn).
-  2. CinePulse: Movie Discovery & Watchlist Platform (Full-Stack Live App, TypeScript, JavaScript, Python, PostgreSQL, TMDB API).
+  2. CinePulse: Movie Discovery & Prediction Platform (Full-Stack Live App, Next.js, TypeScript, PostgreSQL, Python, TMDB API).
   3. MetroFlow: Metro Ticket Booking System (Full-Stack, HTML, CSS, JavaScript, Flask, MySQL).
   4. DigiKhata: Digital Business Ledger (Python, Streamlit, SQLite).
 - Professional Experience: Freelance Video Editor (Self-employed, Remote, 3+ Years). Managed client projects end-to-end, translating requirements into deliverables, handling revisions, and meeting strict deadlines with client communication and ownership.
-- Key Achievements & Certifications: 2nd Runner-Up in Prompt Craft at Lakshya 2.0 TechFest (L.D. College of Engineering), Presented research at ICRAET 2026 on Swarm Intelligence and Multi-Agent AI Systems for Autonomous Drone Coordination in Aerospace Applications, IBM Introduction to HTML/CSS/JS, Coursera Advanced Relational Database and SQL, IBM/Coursera Exploratory Data Analysis for Machine Learning, Generative AI Introduction & Applications, UPenn Inheritance and Data Structures in Java.
+- Key Achievements: 2nd Runner-Up in Prompt Craft at Lakshya 2.0 TechFest (L.D. College of Engineering, Apr 2026); presented research at ICRAET 2026 on Swarm Intelligence and Multi-Agent AI Systems for Autonomous Drone Coordination in Aerospace Applications; HackOut'26 hackathon participant (Unstop, Sep 2026).
+- Certifications: ${listCertifications()}.
 - How to download: Users and recruiters can download Ronit's official résumé (PDF) directly via the download link on this site or by clicking the 'Download Résumé (PDF)' action button.`
   },
   {
@@ -227,7 +265,7 @@ Summary of Verified Résumé Credentials:
     title: 'Ronit Parmar Bio, Education and Overview',
     category: 'profile',
     content: `Ronit Parmar is a Full-Stack Developer & Creative Thinker based in Ahmedabad, Gujarat, India.
-Education: 3rd year B.Tech in Information Technology at LJ Institute of Engineering & Technology (LJIET / LJ University), Ahmedabad. Current CGPA: 8.41 / 10 (Expected graduation: 2026).
+Education: 3rd year B.Tech in Information Technology at LJ Institute of Engineering & Technology (LJIET / LJ University), Ahmedabad. Current CGPA: 8.41 / 10.
 Creative Edge: 3+ years of freelance video editing and visual design experience for digital creators, giving him strong aesthetic intuition, UI micro-animation flow, and strict project delivery discipline.`
   },
   {
@@ -244,87 +282,29 @@ Contact for hiring: ronitparmar.work@gmail.com, Phone: +91 9265778781, LinkedIn:
     id: 'skills-frontend',
     title: 'Frontend Technical Skills and Tools',
     category: 'skills',
-    content: `Frontend Stack: React.js, Vite, TypeScript, Modern JavaScript (ES6+), HTML5 semantic markup, CSS3, Vanilla CSS, Responsive mobile-first layouts, CSS animations, micro-interactions, DOM manipulation, Canvas APIs.`
+    content: `Frontend Stack: ${SKILLS.frontend.join(', ')}.`
   },
   {
     id: 'skills-backend-db',
     title: 'Backend, Databases and API Architecture',
     category: 'skills',
-    content: `Backend & API Stack: Node.js, Express.js, Python, Flask, Django REST Framework, RESTful API design, Server-Sent Events (SSE) streaming, Vercel Serverless Functions.
-Databases: MongoDB with Mongoose (document stores, aggregation pipelines), PostgreSQL with PL/pgSQL stored procedures, MySQL (relational schemas, joins, indexing), SQLite.`
+    content: `Backend & API Stack: ${SKILLS.backend.join(', ')}.
+Databases: ${SKILLS.databases.join(', ')}.`
   },
   {
     id: 'skills-tools',
     title: 'Developer Tools, Security and Engineering Practices',
     category: 'skills',
-    content: `Tools & Practices: Git & GitHub version control, Vercel deployment, Cloudflare Turnstile bot verification, Postman API testing, 3-tier clean architecture, rate limiting, Helmet, CORS security hardening, scikit-learn ML models.`
+    content: `Tools & Practices: ${SKILLS.toolsAndPractices.join(', ')}.`
   },
-  {
-    id: 'proj-metromind',
-    title: 'MetroMind - Smart Metro Ticketing Platform with ML Crowd Prediction',
-    category: 'project',
-    content: `METROMIND (Flagship Project):
-Problem: Commuters face ticket queues and unpredictable station crowding during peak travel.
-Stack: React, Vite, Node.js, Express, Django REST, MongoDB Atlas, scikit-learn, Vercel.
-Features: Digital metro pass ticketing with QR pass generation, commuter crowd density prediction via scikit-learn ML models, distance-based dynamic fare calculations, responsive React frontend.
-Architecture: Dual-backend architecture cleanly separating the ML crowd prediction microservice (Django REST) from high-concurrency booking checkouts (Node/Express with MongoDB Atlas).
-Ronit's Role: Solo full-stack architect: built the UI, booking service, and trained the crowd prediction model.
-Live URL: https://metro-mind-lemon.vercel.app/
-GitHub: https://github.com/ronitparmar24/MetroMind`
-  },
-  {
-    id: 'proj-cinepulse',
-    title: 'CinePulse - Cinema Discovery & Personalized Movie Watchlist Hub',
-    category: 'project',
-    content: `CINEPULSE (Flagship Project):
-Problem: Mainstream movie portals are cluttered and lack unified personal watchlist tracking.
-Stack: React, Vite, Node.js, Express, PostgreSQL, PL/pgSQL, TMDB API proxy, Vercel.
-Features: Real-time movie & TV search via TMDB API proxy, personalized watchlist and favorites curation stored in PostgreSQL, PL/pgSQL stored procedures for relational integrity and fast queries, rich preview modals with trailers and filmography, cinema dark mode.
-Ronit's Role: Designed PostgreSQL relational schemas, wrote PL/pgSQL stored procedures, implemented Express proxy caching, and built the React UI.
-Live URL: https://cinepulse-kohl.vercel.app/
-GitHub: https://github.com/ronitparmar24/Cinepulse`
-  },
-  {
-    id: 'proj-digikhata',
-    title: 'DigiKhata - Digital Ledger & Accounts Management for Small Merchants',
-    category: 'project',
-    content: `DIGIKHATA (Digital Ledger Utility):
-Problem: Small shopkeepers rely on paper ledgers, risking errors and forgotten debt collections.
-Stack: React, Node.js, Express, MongoDB, Mongoose, CSS Modules.
-Features: Credit/debit transaction logging, customer ledger balances, debt payment timestamps, printable transaction summaries.
-Ronit's Role: Designed MongoDB ledger schema, engineered Express REST endpoints, built mobile-friendly UI.
-GitHub: https://github.com/ronitparmar24/digiKhata (Live app in development, GitHub code verified).`
-  },
-  {
-    id: 'proj-brts',
-    title: 'BRTS Management System - Bus Route and Schedule Optimization',
-    category: 'project',
-    content: `BRTS MANAGEMENT SYSTEM:
-Problem: Urban commuters struggle to identify bus corridors, transfer hubs, and timetables.
-Stack: Python, Flask, MySQL, HTML5, CSS3, JavaScript.
-Features: Bus route mapping, timetable search, arrival estimates, transit pass verification, admin fleet dashboard.
-Ronit's Role: Implemented Flask routing, designed MySQL relational database, wrote multi-stop lookup algorithms.
-GitHub: https://github.com/ronitparmar24/BRTS-Management`
-  },
-  {
-    id: 'proj-flappy',
-    title: 'Flappy Bird Recreation - Arcade Physics and Collision Engine',
-    category: 'project',
-    content: `FLAPPY BIRD RECREATION (FlappyBirdV1):
-Problem: Exploring real-time kinematics, collision detection, and 60 FPS gameplay loops in native code.
-Stack: Java, Java Swing / AWT, OOP Principles.
-Features: Gravity and jump acceleration physics, bounding-box collision detection, high score tracking, 60 FPS rendering.
-Ronit's Role: Game physics loop, collision algorithms, and sprite state management.
-GitHub: https://github.com/ronitparmar24/FlappyBirdV1`
-  },
+  ...projectDocuments,
   {
     id: 'achievements',
     title: 'Honors, Competitions, Research and Certifications',
     category: 'achievements',
-    content: `Achievements & Research:
-1. Lakshya 2.0 (National Tech Fest): 2nd Runner-Up in Prompt Craft competition (multi-step AI prompt engineering, reasoning workflows, and LLM output steering under time pressure).
-2. ICRAET International Conference: Presented peer-reviewed research paper on Swarm Intelligence algorithms and collaborative agent optimization.
-Certifications: Web Development Specialization (Coursera/FreeCodeCamp), Python & Data Structures (NPTEL/Coursera), Database Management Systems (LJIET Academic).`
+    content: `Achievements, Hackathons & Research:
+${listAchievements()}
+Certifications (newest first): ${listCertifications()}.`
   },
   {
     id: 'creative-freelance',
@@ -413,7 +393,7 @@ export function buildRelevantKnowledge(question = '', history = [], options = {}
   if (mode === 'technical') {
     modeDirective = `MODE: TECHNICAL
 - Focus deeply on tech stack, architectural decisions, and trade-offs.
-- Highlight the dual-backend separation in MetroMind (Django REST for ML crowd density + Node/Express for bookings) and PostgreSQL stored procedures in CinePulse.
+- Highlight the dual-backend separation in MetroMind (Django REST for ML crowd prediction + Node/Express for bookings), CinePulse's SQLite/PostgreSQL data layer and box-office prediction model, and Lotline's single-writer bidding engine for concurrency.
 - Emphasize concurrency, schema design, latency optimization, and code hygiene.`;
   } else if (mode === 'casual') {
     modeDirective = `MODE: CASUAL
@@ -431,14 +411,14 @@ export function buildRelevantKnowledge(question = '', history = [], options = {}
     modeDirective = `MODE: AUTO-ADAPTIVE (RECRUITER-FRIENDLY & CONTEXTUALLY INTELLIGENT)
 - RECRUITER-FRIENDLY FIRST: Deliver concise, high-impact responses (~90 to 130 words). Highlight key qualifications: 3rd-year B.Tech IT at LJ University (CGPA 8.41/10), full-stack proficiency (React, Node.js, Python, PostgreSQL, MongoDB), and active availability for Full-Stack or Frontend Developer internships with flexible scheduling.
 - DYNAMIC TONE & DEPTH:
-  * TECHNICAL QUESTIONS (databases, APIs, ML, concurrency, architecture): Elevate depth into engineering decisions, trade-offs, dual-backend separation in MetroMind, and PostgreSQL stored procedures in CinePulse.
+  * TECHNICAL QUESTIONS (databases, APIs, ML, concurrency, architecture): Elevate depth into engineering decisions, trade-offs, dual-backend separation in MetroMind, CinePulse's prediction model and dual SQLite/PostgreSQL layer, and Lotline's real-time concurrency design.
   * RECRUITER FIT CHECK / JOB EVALUATION: When asked if Ronit fits a role or job requirements, automatically format with structured bulleted sections:
     🎯 Matching Skills
     ⚠️ Skill Gaps (100% honest)
     🚀 Relevant Projects (MetroMind, CinePulse)
     ⚖️ Takeaway Verdict
   * CREATIVE & PERSONAL QUESTIONS: Highlight his 3+ years of professional video editing experience and how visual pacing translates into polished UI/UX micro-interactions and deadline reliability.
-- FLAGSHIP HIGHLIGHTS: Always showcase MetroMind (AI smart transit system with ML crowd prediction) and CinePulse (PostgreSQL movie discovery platform) as Ronit's two premier highlight projects.`;
+- FLAGSHIP HIGHLIGHTS: Always showcase MetroMind (smart transit platform with ML crowd prediction) and CinePulse (Next.js movie discovery and box-office prediction platform) as Ronit's two premier highlight projects. For real-time systems or concurrency questions, also mention Lotline (live auction engine).`;
   }
 
   const sections = [
@@ -553,22 +533,57 @@ export function determineActions(question = '', answer = '', history = []) {
     addAction('metromind-github');
   }
 
-  // 5. DigiKhata
+  // 5. Lotline (live auctions / real-time)
+  if (
+    q.includes('lotline') ||
+    a.includes('lotline') ||
+    q.includes('auction') ||
+    q.includes('socket') ||
+    q.includes('real-time') ||
+    q.includes('realtime') ||
+    q.includes('concurren') ||
+    (historyContext.includes('lotline') && isAmbiguous)
+  ) {
+    addAction('lotline-github');
+  }
+
+  // 6. Carbon-Aware Supply Chain Dashboard (HackOut'26)
+  if (
+    q.includes('carbon') ||
+    a.includes('carbon-aware') ||
+    q.includes('emission') ||
+    q.includes('hackout') ||
+    q.includes('hackathon') ||
+    q.includes('supply chain') ||
+    (historyContext.includes('carbon') && isAmbiguous)
+  ) {
+    addAction('carbonchain-github');
+  }
+
+  // 7. DigiKhata
   if (q.includes('digikhata') || a.includes('digikhata') || q.includes('ledger') || q.includes('accounting')) {
     addAction('digikhata-github');
   }
 
-  // 6. BRTS
-  if (q.includes('brts') || a.includes('brts') || q.includes('transit') || q.includes('bus')) {
+  // 8. MetroFlow and Metro Management System (only when named, to keep MetroMind as the transit flagship)
+  if (q.includes('metroflow') || a.includes('metroflow')) {
+    addAction('metroflow-github');
+  }
+  if (q.includes('metro management') || a.includes('metro management system')) {
+    addAction('metro-management-github');
+  }
+
+  // 9. BRTS
+  if (q.includes('brts') || a.includes('brts') || q.includes('bus')) {
     addAction('brts-github');
   }
 
-  // 7. Flappy Bird
+  // 10. Flappy Bird
   if (q.includes('flappy') || a.includes('flappy') || q.includes('arcade')) {
     addAction('flappy-github');
   }
 
-  // 8. Contact / Email
+  // 11. Contact / Email
   if (
     q.includes('contact') ||
     q.includes('email') ||
@@ -584,7 +599,7 @@ export function determineActions(question = '', answer = '', history = []) {
     addAction('contact-section');
   }
 
-  // 9. Work showcase
+  // 12. Work showcase
   if (q.includes('all project') || q.includes('more build') || q.includes('repositories') || q.includes('work')) {
     addAction('work-section');
     addAction('github-all');
@@ -632,7 +647,7 @@ export function determineSuggestionPool(question = '', answer = '', history = []
     addCandidate('What is Ronit’s weekly availability and preferred start date?', 13, 'recruiter', 'availability');
     addCandidate('How can a recruiter schedule an interview with Ronit?', 12, 'recruiter', 'interview');
     addCandidate('🌟 Tell me about his flagship project MetroMind', 11, 'flagship', 'metromind');
-    addCandidate('🎬 Tell me about CinePulse (PostgreSQL)', 10, 'flagship', 'cinepulse');
+    addCandidate('🎬 Tell me about CinePulse', 10, 'flagship', 'cinepulse');
     addCandidate('What are his core technical strengths across frontend and backend?', 9, 'tech', 'core technical strengths');
   }
 
@@ -647,27 +662,44 @@ export function determineSuggestionPool(question = '', answer = '', history = []
     if (!hasAsked('dual-backend') && !hasAsked('django') && !hasAsked('microservice')) {
       addCandidate('Why did Ronit use a dual Node/Django backend in MetroMind?', 11, 'architecture', 'dual-backend');
     }
-    if (!hasAsked('qr ticketing') && !hasAsked('station entry')) {
-      addCandidate('How does MetroMind handle QR ticketing and station entry passes?', 9, 'flagship-deep', 'qr ticketing');
+    if (!hasAsked('qr ticket') && !hasAsked('pdf pass')) {
+      addCandidate('How does MetroMind generate QR tickets and PDF passes?', 9, 'flagship-deep', 'qr ticket');
     }
   }
 
-  // Flagship 2: CinePulse deep-dives (PostgreSQL Relational & TMDB)
-  if (!isResume && (a.includes('cinepulse') || q.includes('cinepulse') || a.includes('movie') || a.includes('postgres') || a.includes('tmdb') || a.includes('stored procedure'))) {
-    if (!hasAsked('stored procedure') && !hasAsked('pl/pgsql') && !hasAsked('plpgsql')) {
-      addCandidate('How does CinePulse use PL/pgSQL stored procedures?', 12, 'flagship-deep', 'stored procedure');
+  // Flagship 2: CinePulse deep-dives (Next.js, prediction model, dual database)
+  if (!isResume && (a.includes('cinepulse') || q.includes('cinepulse') || a.includes('movie') || a.includes('tmdb') || a.includes('box-office') || a.includes('box office'))) {
+    if (!hasAsked('prediction model') && !hasAsked('box-office') && !hasAsked('box office')) {
+      addCandidate('How does CinePulse’s box-office prediction model work?', 12, 'flagship-deep', 'prediction model');
     }
-    if (!hasAsked('tmdb') && !hasAsked('cache') && !hasAsked('watchlist')) {
-      addCandidate('How does CinePulse cache TMDB API queries and watchlists?', 10, 'flagship-deep', 'tmdb cache');
+    if (!hasAsked('sqlite') && !hasAsked('supabase') && !hasAsked('postgres')) {
+      addCandidate('How does CinePulse run on both SQLite and Supabase PostgreSQL?', 10, 'architecture', 'supabase');
     }
-    if (!hasAsked('schema') && !hasAsked('relational design')) {
-      addCandidate('What does CinePulse’s relational schema look like in PostgreSQL?', 9, 'architecture', 'relational schema');
+    if (!hasAsked('taste dna')) {
+      addCandidate('What is CinePulse’s Taste DNA engine?', 9, 'flagship-deep', 'taste dna');
+    }
+  }
+
+  // Lotline deep-dives (real-time & concurrency)
+  if (!isResume && (a.includes('lotline') || q.includes('lotline') || a.includes('auction') || q.includes('auction') || q.includes('real-time') || q.includes('concurren'))) {
+    if (!hasAsked('two bids') && !hasAsked('single writer') && !hasAsked('at once')) {
+      addCandidate('How does Lotline stay correct when hundreds of people bid at once?', 12, 'architecture', 'at once');
+    }
+    if (!hasAsked('anti-snip') && !hasAsked('sniping')) {
+      addCandidate('How does Lotline’s anti-sniping rule work?', 10, 'secondary-project', 'sniping');
+    }
+  }
+
+  // Carbon-Aware Supply Chain Dashboard (HackOut'26)
+  if (!isResume && (a.includes('carbon') || q.includes('carbon') || a.includes('hackout') || q.includes('hackout') || q.includes('emission'))) {
+    if (!hasAsked('isolation forest') && !hasAsked('anomal')) {
+      addCandidate('How does the carbon dashboard use ML to flag polluting suppliers?', 11, 'secondary-project', 'anomal');
     }
   }
 
   // Cross-suggest the other flagship to keep recruiter attention on core builds
   if ((a.includes('metromind') || q.includes('metromind')) && !hasAsked('cinepulse')) {
-    addCandidate('Tell me about CinePulse (PostgreSQL)', 10, 'flagship-cross', 'cinepulse');
+    addCandidate('Tell me about CinePulse', 10, 'flagship-cross', 'cinepulse');
   }
   if ((a.includes('cinepulse') || q.includes('cinepulse')) && !hasAsked('metromind')) {
     addCandidate('Tell me about MetroMind (AI Transit)', 10, 'flagship-cross', 'metromind');
@@ -707,8 +739,11 @@ export function determineSuggestionPool(question = '', answer = '', history = []
     if (!hasAsked('lakshya') && !hasAsked('prompt craft')) {
       addCandidate('Tell me about Ronit’s award at Lakshya 2.0 Prompt Craft', 10, 'achievement', 'lakshya');
     }
-    if (!hasAsked('icraet') && !hasAsked('swarm intelligence') && !hasAsked('paper')) {
-      addCandidate('What was Ronit’s research paper on Swarm Intelligence at ICRAET?', 10, 'achievement', 'swarm paper');
+    if (!hasAsked('icraet') && !hasAsked('swarm intelligence') && !hasAsked('research')) {
+      addCandidate('What research on swarm intelligence did Ronit present at ICRAET 2026?', 10, 'achievement', 'swarm research');
+    }
+    if (!hasAsked('hackout') && !hasAsked('hackathon')) {
+      addCandidate('What did Ronit build for the HackOut’26 hackathon?', 9, 'achievement', 'hackout');
     }
     if (!hasAsked('cgpa') && !hasAsked('academic standing')) {
       addCandidate('What is Ronit’s current academic standing and CGPA at LJ University?', 8, 'achievement', 'cgpa');
@@ -725,15 +760,15 @@ export function determineSuggestionPool(question = '', answer = '', history = []
     }
   }
 
-  // Secondary builds: DigiKhata, BRTS, Flappy Bird
-  if (a.includes('digikhata') || q.includes('digikhata') || a.includes('ledger') || a.includes('mongodb')) {
-    if (!hasAsked('digikhata')) {
-      addCandidate('How does DigiKhata structure merchant debt ledgers in MongoDB?', 9, 'secondary-project', 'digikhata');
+  // Secondary builds: DigiKhata, BRTS
+  if (a.includes('digikhata') || q.includes('digikhata') || a.includes('ledger')) {
+    if (!hasAsked('payment reminder')) {
+      addCandidate('How does DigiKhata automate payment reminders for shopkeepers?', 9, 'secondary-project', 'payment reminder');
     }
   }
   if (a.includes('brts') || q.includes('brts') || a.includes('bus')) {
     if (!hasAsked('brts')) {
-      addCandidate('Tell me about Ronit’s BRTS Bus Management System build', 8, 'secondary-project', 'brts');
+      addCandidate('Tell me about Ronit’s BRTS smart-card system in Java', 8, 'secondary-project', 'brts');
     }
   }
 
@@ -747,10 +782,11 @@ export function determineSuggestionPool(question = '', answer = '', history = []
   // Evergreen rotating fallbacks to guarantee high candidate volume
   const evergreenOptions = [
     { text: '🌟 Tell me about his flagship project MetroMind', weight: 7, tag: 'metromind', category: 'flagship' },
-    { text: '🎬 How does CinePulse use PostgreSQL stored procedures?', weight: 7, tag: 'cinepulse', category: 'flagship' },
+    { text: '🎬 How does CinePulse predict box-office hits?', weight: 7, tag: 'cinepulse', category: 'flagship' },
     { text: '⚡ Summarize Ronit in 30 seconds for a recruiter', weight: 6, tag: 'summarize', category: 'recruiter' },
     { text: '💼 Is Ronit open to full-stack developer internships?', weight: 7, tag: 'internship', category: 'recruiter' },
-    { text: '🏆 What awards and research has Ronit published?', weight: 6, tag: 'awards', category: 'achievement' },
+    { text: '🔨 How does Lotline handle real-time bidding?', weight: 6, tag: 'lotline', category: 'secondary-project' },
+    { text: '🏆 What awards, hackathons and research does Ronit have?', weight: 6, tag: 'awards', category: 'achievement' },
     { text: '🎨 How does his freelance video editing background influence his code?', weight: 5, tag: 'creative', category: 'creative' },
     { text: '📄 Download Ronit’s official résumé', weight: 6, tag: 'resume', category: 'action' },
     { text: '📬 How can I contact Ronit to interview him?', weight: 6, tag: 'contact', category: 'recruiter' }
@@ -789,7 +825,7 @@ export function determineSuggestions(question = '', answer = '', history = [], o
   if (candidatePool.length === 0) {
     return [
       'Tell me about his flagship project MetroMind',
-      'Tell me about CinePulse (PostgreSQL)',
+      'Tell me about CinePulse',
       'Is Ronit open to full-stack internships?'
     ];
   }

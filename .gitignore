@@ -7,3 +7,5 @@ backend/.env
 .vercel
 *.log
 *.code-workspace
+__pycache__/
+*.pyc

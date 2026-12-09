@@ -16,7 +16,7 @@ export const globalLimiter = rateLimit({
  *
  * This is the single most valuable spam defence here — more than the honeypot,
  * because it also caps a determined human. It only works if `trust proxy` is set
- * correctly in app.js; otherwise every request on Render looks like it comes
+ * correctly in app.js; otherwise every request behind the proxy looks like it comes
  * from the same load-balancer IP and one spammer locks out the whole world.
  */
 export const contactLimiter = rateLimit({
@@ -38,7 +38,7 @@ export const contactLimiter = rateLimit({
  * an in-memory store cannot guarantee global rate limits across different instances.
  * For globally synchronized limits across multi-region serverless invocations,
  * a distributed external store (such as Upstash Redis or Memcached) should be attached.
- * For single-instance servers (e.g. Render / VPS), this in-memory limiter is strictly enforced.
+ * For single-instance servers (e.g. a VPS), this in-memory limiter is strictly enforced.
  */
 export const assistantLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

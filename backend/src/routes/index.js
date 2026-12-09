@@ -12,7 +12,7 @@ export const router = Router();
 /**
  * Health check.
  * Also doubles as the warm-up endpoint an uptime pinger can hit to keep a free
- * Render instance from going to sleep.
+ * hosted instance from going to sleep.
  */
 router.get('/health', (req, res) => {
   const dbStatus = databaseStatus();
