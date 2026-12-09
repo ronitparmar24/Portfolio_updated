@@ -170,7 +170,12 @@
   const rings = lowPower ? 112 : 168, sides = lowPower ? 14 : 22, tube = .32;
   // Those devices also draw fewer pixels (DPR capped at 1.25 rather than 1.6) and fewer
   // frames (20fps rather than 30); the knot turns slowly, so it still reads as smooth.
-  const maxDpr = lowPower ? 1.25 : 1.6, frameMs = lowPower ? 50 : 33.3;
+  const maxDpr = lowPower ? 1.25 : 1.6;
+  let frameMs = lowPower ? 50 : 33.3;
+  // Adaptive pacing: the knot times its own drawing, and if that takes more than about a
+  // third of a 30fps frame on this device, it steps down to 20fps so scrolling and input
+  // keep their headroom. Fast machines keep 30fps and look exactly the same.
+  let drawCost = 0, drawSamples = 0;
   const CAMERA_Z = 7.7;
   const count = rings * sides;
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -307,7 +312,12 @@
     phase += dt * .43;
     eased.x += (pointer.x - eased.x) * .065;
     eased.y += (pointer.y - eased.y) * .065;
+    const started = performance.now();
     draw();
+    const cost = performance.now() - started;
+    // Average over recent frames, skipping the first few (warm-up and JIT compilation).
+    if (++drawSamples > 8) drawCost = drawCost ? drawCost * .9 + cost * .1 : cost;
+    if (frameMs < 50 && drawSamples > 30 && drawCost > 11) frameMs = 50;
   }
   function sync() {
     const shouldRun = visible && !document.hidden && motionAllowed();

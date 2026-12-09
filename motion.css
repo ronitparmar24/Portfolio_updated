@@ -155,3 +155,26 @@
 @media (hover: none) and (prefers-reduced-motion: no-preference) {
   html:not(.motion-paused) :is(.button, .project-visual, .filter, .repo-row, .contact-circle, .assistant-fab, .more-builds-toggle):active { scale: .97; }
 }
+
+/* ─── View Transitions (driven by script.js; browsers without them just swap) ─── */
+/* Theme switch: the new theme grows out of the toggle in a circle. */
+html.theme-transition::view-transition-old(root),
+html.theme-transition::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Filtering projects: cards glide to their new places and hidden ones fade out,
+   passing under the sticky header rather than over it. */
+html.filter-transition::view-transition-group(*) { animation-duration: .45s; animation-timing-function: cubic-bezier(.16,1,.3,1); }
+::view-transition-group(site-header) { z-index: 10; }
+/* Project breakdown: the card's visual grows into the dialog and shrinks back on close. */
+::view-transition-group(project-detail) { animation-duration: .45s; animation-timing-function: cubic-bezier(.16,1,.3,1); }
+/* Staggered rather than a straight cross-fade: the busy card picture fades out early and
+   the text-heavy dialog fades in a beat later, so the two never sit on top of each other. */
+::view-transition-old(project-detail) { animation: vtFadeOut .16s ease-out both; }
+::view-transition-new(project-detail) { animation: vtFadeIn .3s .1s ease-in both; }
+@keyframes vtFadeOut { to { opacity: 0; } }
+@keyframes vtFadeIn { from { opacity: 0; } }
+#project-dialog[data-morph][open], #project-dialog[data-morph][open]::backdrop { animation: none; }
+/* Closing when the dialog wasn't opened from a card: a short fade and drop. */
+#project-dialog[open].is-closing { animation: dialogOut .2s cubic-bezier(.4,0,1,1) forwards; }
+#project-dialog[open].is-closing::backdrop { animation: backdropOut .2s ease-in forwards; }
+@keyframes dialogOut { to { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes backdropOut { to { opacity: 0; } }

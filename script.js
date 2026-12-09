@@ -78,6 +78,11 @@ const projects = {
 
 const root = document.documentElement;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// Optional UI animations (theme reveal, filter glide, dialog morph, expanding lists) run
+// only when the browser supports them and motion is allowed: not for reduced-motion
+// users, and not after the visitor pauses motion with the on-page switch.
+const canAnimate = () => !reducedMotion.matches && !root.classList.contains('motion-paused');
+const supportsViewTransitions = typeof document.startViewTransition === 'function';
 const themeButton = document.querySelector('.theme-toggle');
 const themeIcon = themeButton.querySelector('use');
 const themeColor = document.querySelector('meta[name="theme-color"]');
@@ -96,7 +101,21 @@ function applyTheme(theme) {
 applyTheme(root.dataset.theme || 'dark');
 themeButton.addEventListener('click', () => {
   const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  applyTheme(next);
+  if (supportsViewTransitions && canAnimate()) {
+    // The new theme grows out of the toggle in a circle; other browsers just swap.
+    const box = themeButton.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.classList.add('theme-transition');
+    const transition = document.startViewTransition(() => applyTheme(next));
+    transition.ready.then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 600, easing: 'cubic-bezier(.16,1,.3,1)', pseudoElement: '::view-transition-new(root)' }
+    )).catch(() => {});
+    transition.finished.finally(() => root.classList.remove('theme-transition'));
+  } else {
+    applyTheme(next);
+  }
   customTheme = true;
   try { localStorage.setItem('ronit-theme', next); } catch (_) { /* Theme still works without persistence. */ }
 });
@@ -209,26 +228,43 @@ reducedMotion.addEventListener('change', e => { motionPaused = e.matches; applyM
 })();
 
 const cards = [...document.querySelectorAll('.project-card')];
+const siteHeader = document.querySelector('.site-header');
+function applyFilter(button) {
+  document.querySelectorAll('[data-filter]').forEach(item => {
+    const selected = button === item;
+    item.classList.toggle('active', selected);
+    item.setAttribute('aria-pressed', String(selected));
+  });
+  let shown = 0;
+  cards.forEach(card => {
+    const show = button.dataset.filter === 'all' || card.dataset.category.split(' ').includes(button.dataset.filter);
+    card.hidden = !show;
+    if (show) { shown++; card.classList.add('is-visible'); }
+  });
+  document.querySelector('#filter-status').textContent = `Showing ${shown} projects`;
+}
 document.querySelectorAll('[data-filter]').forEach(button => {
   button.addEventListener('click', () => {
-    document.querySelectorAll('[data-filter]').forEach(item => {
-      const selected = button === item;
-      item.classList.toggle('active', selected);
-      item.setAttribute('aria-pressed', String(selected));
+    if (!supportsViewTransitions || !canAnimate()) return applyFilter(button);
+    // Naming each card lets the browser glide it from its old place to its new one and
+    // fade out the cards being hidden. The names are removed afterwards so other
+    // transitions (the theme switch) treat the page as one picture. The header gets a
+    // name too, so cards passing under it during the glide stay beneath it.
+    cards.forEach((card, i) => { card.style.viewTransitionName = `project-card-${i}`; });
+    siteHeader.style.viewTransitionName = 'site-header';
+    root.classList.add('filter-transition');
+    document.startViewTransition(() => applyFilter(button)).finished.finally(() => {
+      cards.forEach(card => { card.style.viewTransitionName = ''; });
+      siteHeader.style.viewTransitionName = '';
+      root.classList.remove('filter-transition');
     });
-    let shown = 0;
-    cards.forEach(card => {
-      const show = button.dataset.filter === 'all' || card.dataset.category.split(' ').includes(button.dataset.filter);
-      card.hidden = !show;
-      if (show) { shown++; card.classList.add('is-visible'); }
-    });
-    document.querySelector('#filter-status').textContent = `Showing ${shown} projects`;
   });
 });
 
 // Native dialog provides keyboard focus trapping and Escape support.
 const dialog = document.querySelector('#project-dialog');
 let projectTrigger = null;
+let morphVisual = null; // the card visual the open dialog grew out of, if any
 function addProjectLink(container, href, label, primary) {
   const link = document.createElement('a');
   link.className = `button ${primary ? 'button-primary' : 'button-outline'}`;
@@ -267,18 +303,65 @@ function openProject(id, trigger) {
   links.replaceChildren();
   if (project.live) addProjectLink(links, project.live, 'Visit live project', true);
   addProjectLink(links, project.github, 'View source on GitHub', !project.live);
-  dialog.showModal();
-  dialog.scrollTop = 0;
-  document.body.style.overflow = 'hidden';
-  document.querySelector('.dialog-close').focus({ preventScroll: true });
+  const show = () => {
+    dialog.showModal();
+    dialog.scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+    document.querySelector('.dialog-close').focus({ preventScroll: true });
+  };
+  // Opened from a project card: the card's visual grows into the dialog (View
+  // Transitions). Opened from elsewhere (the assistant), or without support or motion,
+  // the dialog's own fade-in plays instead.
+  morphVisual = trigger?.closest?.('.project-card')?.querySelector('.project-visual') || null;
+  if (!morphVisual || !supportsViewTransitions || !canAnimate()) { morphVisual = null; return show(); }
+  morphVisual.style.viewTransitionName = 'project-detail';
+  dialog.dataset.morph = '';
+  document.startViewTransition(() => {
+    morphVisual.style.viewTransitionName = '';
+    dialog.style.viewTransitionName = 'project-detail';
+    show();
+  }).finished.finally(() => { dialog.style.viewTransitionName = ''; });
+}
+// Closing mirrors opening: the dialog shrinks back into the card it came from, or, when
+// it was not opened from a card, fades out over 0.2s instead of vanishing.
+function closeProject() {
+  if (!dialog.open || dialog.classList.contains('is-closing')) return;
+  if (!canAnimate()) return dialog.close();
+  if (morphVisual && supportsViewTransitions && morphVisual.isConnected) {
+    const visual = morphVisual;
+    dialog.style.viewTransitionName = 'project-detail';
+    document.startViewTransition(() => {
+      dialog.style.viewTransitionName = '';
+      visual.style.viewTransitionName = 'project-detail';
+      dialog.close();
+    }).finished.finally(() => { visual.style.viewTransitionName = ''; });
+    return;
+  }
+  dialog.classList.add('is-closing');
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    dialog.removeEventListener('animationend', onEnd);
+    dialog.close();
+  };
+  const onEnd = e => { if (e.target === dialog && e.animationName === 'dialogOut') finish(); };
+  dialog.addEventListener('animationend', onEnd);
+  setTimeout(finish, 400); // safety net in case animationend never fires
 }
 document.querySelectorAll('[data-project]').forEach(button => button.addEventListener('click', () => openProject(button.dataset.project, button)));
-document.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
+document.querySelector('.dialog-close').addEventListener('click', closeProject);
 dialog.addEventListener('click', e => {
   const bounds = dialog.getBoundingClientRect();
-  if (e.target === dialog && (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom)) dialog.close();
+  if (e.target === dialog && (e.clientX < bounds.left || e.clientX > bounds.right || e.clientY < bounds.top || e.clientY > bounds.bottom)) closeProject();
 });
+// Escape: run the same closing animation. If the browser refuses to let the page hold
+// the dialog open, it simply closes at once, which is fine.
+dialog.addEventListener('cancel', e => { if (canAnimate()) { e.preventDefault(); closeProject(); } });
 dialog.addEventListener('close', () => {
+  dialog.classList.remove('is-closing');
+  delete dialog.dataset.morph;
+  morphVisual = null;
   document.body.style.overflow = '';
   projectTrigger?.focus({ preventScroll: true });
 });
@@ -585,8 +668,20 @@ loadGithubRepositories();
     const next = !isExpanded;
 
     btn.setAttribute('aria-expanded', String(next));
-    body.classList.toggle('is-hidden', !next);
     if (label) label.textContent = next ? 'Hide' : 'Show';
+    // Grow open and fold shut instead of snapping (height can't transition from
+    // display:none, so this uses the Web Animations API on the measured height).
+    body.getAnimations().forEach(animation => animation.cancel());
+    if (!canAnimate()) { body.classList.toggle('is-hidden', !next); return; }
+    if (next) {
+      body.classList.remove('is-hidden');
+      body.animate([{ height: '0px', opacity: 0 }, { height: `${body.scrollHeight}px`, opacity: 1 }],
+        { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)' });
+    } else {
+      const fold = body.animate([{ height: `${body.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0 }],
+        { duration: 260, easing: 'cubic-bezier(.4,0,1,1)' });
+      fold.onfinish = () => body.classList.add('is-hidden');
+    }
   });
 })();
 
