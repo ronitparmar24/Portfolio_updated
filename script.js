@@ -13,7 +13,10 @@ const projects = {
       'Deployed the live application on Vercel using a Git / GitHub workflow.'
     ],
     github: 'https://github.com/ronitparmar24/MetroMind',
-    live: 'https://metro-mind-lemon.vercel.app/'
+    live: 'https://metro-mind-lemon.vercel.app/',
+    screens: [
+      { src: './assets/screens/metromind-home.webp', width: 1200, height: 510, alt: 'MetroMind home page with a live crowd-level card for Blue Line stations', caption: 'Home · live crowd levels per station' }
+    ]
   },
   cinepulse: {
     name: 'CinePulse',
@@ -27,7 +30,11 @@ const projects = {
       'Added group features: shareable Movie Night rooms with consensus voting, and private Watch Circles.'
     ],
     github: 'https://github.com/ronitparmar24/Cinepulse',
-    live: 'https://cinepulse-kohl.vercel.app/'
+    live: 'https://cinepulse-kohl.vercel.app/',
+    screens: [
+      { src: './assets/screens/cinepulse-accuracy.webp', width: 1200, height: 654, alt: 'CinePulse accuracy page showing Brier score, hit rate and error compared with simple baselines', caption: 'Accuracy · the model scored against 287 released films' },
+      { src: './assets/screens/cinepulse-predictions.webp', width: 1200, height: 583, alt: 'CinePulse prediction desk with open markets and AI revenue predictions', caption: 'Prediction desk · open calls and AI forecasts' }
+    ]
   },
   digikhata: {
     name: 'DigiKhata',
@@ -117,8 +124,16 @@ window.matchMedia('(min-width: 621px)').addEventListener('change', e => { if (e.
 // Section reveals are progressive enhancement: content is never hidden without JS.
 if ('IntersectionObserver' in window) {
   const reveals = new IntersectionObserver(entries => {
+    // Items that enter together (cards in a grid) fade in one after another, 80ms apart.
+    let batchIndex = 0;
     entries.forEach(entry => {
       if (entry.isIntersecting) {
+        const delay = Math.min(batchIndex++, 4) * 80;
+        if (delay && !root.classList.contains('motion-paused')) {
+          entry.target.style.transitionDelay = `${delay}ms`;
+          // Clear it afterwards so hover transitions on the card are not delayed.
+          setTimeout(() => { entry.target.style.transitionDelay = ''; }, delay + 900);
+        }
         entry.target.classList.add('is-visible');
         reveals.unobserve(entry.target);
       }
@@ -161,6 +176,38 @@ motionButton.addEventListener('click', () => {
 });
 reducedMotion.addEventListener('change', e => { motionPaused = e.matches; applyMotion(); });
 
+// About stats count up once when they scroll into view (skipped when motion is off).
+(function initStatCountUp() {
+  const stats = document.querySelector('.about-stats');
+  if (!stats || !('IntersectionObserver' in window) || motionPaused) return;
+  const counters = [...stats.querySelectorAll('strong')]
+    .map(strong => ({ node: strong.firstChild }))
+    .filter(({ node }) => node && node.nodeType === Node.TEXT_NODE && Number.isFinite(parseFloat(node.textContent)))
+    .map(({ node }) => ({ node, final: node.textContent, target: parseFloat(node.textContent), decimals: (node.textContent.split('.')[1] || '').length }));
+  if (!counters.length) return;
+  // The real numbers stay in the page at all times (for search engines, screen readers and
+  // anyone without animation); they only count up briefly as the block scrolls into view.
+  const showFinal = () => counters.forEach(c => { c.node.textContent = c.final; });
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    if (root.classList.contains('motion-paused') || document.hidden) return;
+    counters.forEach(c => { c.node.textContent = (0).toFixed(c.decimals); });
+    const start = performance.now(), duration = 1000;
+    const step = now => {
+      const t = Math.min(1, (now - start) / duration), eased = 1 - Math.pow(1 - t, 3);
+      counters.forEach(c => { c.node.textContent = (c.target * eased).toFixed(c.decimals); });
+      if (t < 1) requestAnimationFrame(step); else showFinal();
+    };
+    requestAnimationFrame(step);
+  }, { rootMargin: '0px 0px -12% 0px' });
+  observer.observe(stats);
+  // Never leave a half-counted number behind if the tab is hidden mid-animation.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) showFinal(); });
+  // If motion is switched off before the stats are reached, show the real numbers immediately.
+  motionButton.addEventListener('click', () => { if (motionPaused) { observer.disconnect(); showFinal(); } });
+})();
+
 const cards = [...document.querySelectorAll('.project-card')];
 document.querySelectorAll('[data-filter]').forEach(button => {
   button.addEventListener('click', () => {
@@ -197,6 +244,19 @@ function openProject(id, trigger) {
   projectTrigger = trigger;
   document.querySelector('#dialog-title').textContent = project.name;
   document.querySelector('#dialog-description').textContent = project.description;
+  // Real screenshots from the live app, loaded only when the breakdown opens.
+  const screens = document.querySelector('#dialog-screens');
+  screens.replaceChildren();
+  (project.screens || []).forEach(({ src, width, height, alt, caption }) => {
+    const figure = document.createElement('figure');
+    const img = document.createElement('img');
+    Object.assign(img, { src, width, height, alt, loading: 'lazy', decoding: 'async' });
+    const figcaption = document.createElement('figcaption');
+    figcaption.textContent = caption;
+    figure.append(img, figcaption);
+    screens.append(figure);
+  });
+  screens.hidden = !project.screens?.length;
   const tags = document.querySelector('#dialog-tags');
   tags.replaceChildren();
   project.stack.forEach(tag => { const el = document.createElement('span'); el.textContent = tag; tags.append(el); });
@@ -273,6 +333,39 @@ const contactStatus = document.querySelector('#contact-status');
 if (contactForm) {
   warmUpApi();
 
+  // Cloudflare Turnstile is loaded only when the form is about to be needed, and rendered
+  // explicitly so it follows the site's own light/dark switch (not just the OS theme).
+  const turnstileBox = contactForm.querySelector('#turnstile-box');
+  let turnstileWidgetId = null;
+  let turnstileRequested = false;
+  const turnstileTheme = () => (root.dataset.theme === 'light' ? 'light' : 'dark');
+  const renderTurnstile = () => {
+    if (!window.turnstile || !turnstileBox) return;
+    if (turnstileWidgetId !== null) window.turnstile.remove(turnstileWidgetId);
+    turnstileWidgetId = window.turnstile.render(turnstileBox, { sitekey: turnstileBox.dataset.sitekey, theme: turnstileTheme() });
+  };
+  window.onTurnstileLoad = renderTurnstile;
+  const loadTurnstile = () => {
+    if (turnstileRequested || !turnstileBox) return;
+    turnstileRequested = true;
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad';
+    script.async = true;
+    document.head.append(script);
+  };
+  if ('IntersectionObserver' in window) {
+    const nearForm = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { nearForm.disconnect(); loadTurnstile(); }
+    }, { rootMargin: '800px 0px' });
+    nearForm.observe(contactForm);
+  } else {
+    loadTurnstile();
+  }
+  contactForm.addEventListener('focusin', loadTurnstile, { once: true });
+  const rerenderTurnstile = () => { if (turnstileWidgetId !== null) renderTurnstile(); };
+  themeButton.addEventListener('click', rerenderTurnstile);
+  systemTheme.addEventListener('change', rerenderTurnstile);
+
   const nameInput = contactForm.querySelector('#contact-name');
   const emailInput = contactForm.querySelector('#contact-email');
   const messageInput = contactForm.querySelector('#contact-message');
@@ -342,6 +435,17 @@ if (contactForm) {
     const submitButton = contactForm.querySelector('button[type="submit"]');
     const formData = new FormData(contactForm);
 
+    // The site key only works on the real domain, so the widget cannot pass on localhost.
+    const isLocalDev = ['localhost', '127.0.0.1'].includes(location.hostname) || location.protocol === 'file:';
+    if (turnstileBox && !isLocalDev && !formData.get('cf-turnstile-response')) {
+      loadTurnstile();
+      contactStatus.textContent = turnstileWidgetId === null
+        ? 'Loading the spam check. Please try again in a moment.'
+        : 'Please complete the verification check above the button.';
+      contactStatus.className = 'form-status is-error';
+      return;
+    }
+
     const payload = {
       name: formData.get('name')?.trim(),
       email: formData.get('email')?.trim(),
@@ -395,7 +499,7 @@ if (contactForm) {
       contactForm.reset();
       contactForm.querySelectorAll('.is-valid, .is-invalid').forEach((el) => el.classList.remove('is-valid', 'is-invalid'));
       if (charCounter) charCounter.textContent = '0 / 3000';
-      if (window.turnstile) window.turnstile.reset();
+      if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
     } catch (error) {
       contactStatus.textContent =
         error.name === 'TimeoutError'
@@ -486,1184 +590,36 @@ loadGithubRepositories();
   });
 })();
 
-/* ── "Ask about Ronit" Portfolio Guide Assistant ─────────────────────────────── */
-(function initAssistant() {
-  const ASSISTANT_API =
-    typeof API_BASE_URL !== 'undefined'
-      ? API_BASE_URL
-      : (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:'
-        ? 'http://localhost:5000/api'
-        : '/api');
-
-  const assistantDialog = document.querySelector('#assistant-dialog');
-  const assistantTrigger = document.querySelector('#assistant-trigger');
-  const assistantForm = document.querySelector('#assistant-form');
-  const assistantInput = document.querySelector('#assistant-input');
-  const assistantLog = document.querySelector('#assistant-log');
-  const clearBtn = document.querySelector('#assistant-clear-btn');
-  const closeBtn = document.querySelector('#assistant-close-btn') || assistantDialog?.querySelector('.dialog-close');
-  const sendBtn = document.querySelector('#assistant-send-btn') || assistantForm?.querySelector('button[type="submit"]');
-  const stopBtn = document.querySelector('#assistant-stop-btn');
-  const charCounter = document.querySelector('#assistant-char-count');
-  const jumpBtn = document.querySelector('#assistant-jump-btn');
-  const modePills = document.querySelectorAll('.assistant-mode-pill');
-
-  if (!assistantDialog || !assistantTrigger || !assistantForm || !assistantInput || !assistantLog) {
-    return;
-  }
-
-  const STORAGE_KEY = 'ronit_portfolio_chat_v3';
-  const MODE_STORAGE_KEY = 'ronit_assistant_mode_v3';
-  const SESSION_ID_KEY = 'ronit_assistant_session_v3';
-  const MAX_HISTORY_TURNS = 8;
-  const CLIENT_TIMEOUT_MS = 16000;
-
-  // Strict allowlist for frontend clickable actions
-  const ALLOWED_URLS = new Set([
-    'https://metro-mind-lemon.vercel.app/',
-    'https://github.com/ronitparmar24/MetroMind',
-    'https://cinepulse-kohl.vercel.app/',
-    'https://github.com/ronitparmar24/Cinepulse',
-    'https://github.com/ronitparmar24/cinepulse',
-    'https://github.com/ronitparmar24/digiKhata',
-    'https://github.com/ronitparmar24/Live-Auction',
-    'https://github.com/ronitparmar24/Hackout26',
-    'https://github.com/ronitparmar24/metroflow',
-    'https://github.com/ronitparmar24/BRTS-Management',
-    'https://github.com/ronitparmar24/MetroManagementSystem',
-    'https://github.com/ronitparmar24/FlappyBirdV1',
-    'https://github.com/ronitparmar24?tab=repositories',
-    'https://github.com/ronitparmar24',
-    'https://linkedin.com/in/ronit-parmar',
-    './assets/Ronit_Parmar_Resume.pdf',
-    'mailto:ronitparmar.work@gmail.com',
-    '#contact',
-    '#work',
-    '#about',
-    '#toolkit',
-    '#journey'
-  ]);
-
-  const STARTER_ACTIONS = [
-    { label: '🌟 Featured: MetroMind AI', question: 'Tell me about his flagship project MetroMind and its ML architecture' },
-    { label: '🎬 Full-Stack: CinePulse', question: 'What makes CinePulse unique and how does its box-office prediction model work?' },
-    { label: '⚡ Summarize Ronit in 30s', question: 'Summarize Ronit in 30 seconds for a recruiter' },
-    { label: '💼 Fit for Full-Stack Internship?', question: 'Is Ronit a fit for a full-stack developer internship?' }
-  ];
-
-  // Initialize session ID
-  let sessionId = '';
-  try {
-    sessionId = sessionStorage.getItem(SESSION_ID_KEY) || '';
-    if (!sessionId) {
-      sessionId = 'sess_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
-      sessionStorage.setItem(SESSION_ID_KEY, sessionId);
-    }
-  } catch (_) {
-    sessionId = 'sess_' + Date.now();
-  }
-
-  // Auto-adaptive interaction mode (automatically adjusts tone and depth based on question intent)
-  const currentMode = 'auto';
-
-  // Ensure controls are in clean initial state
-  if (stopBtn) stopBtn.hidden = true;
-  if (sendBtn) sendBtn.hidden = false;
-  if (jumpBtn) jumpBtn.hidden = true;
-  if (assistantInput) assistantInput.style.height = '42px';
-
-  // Conversation state
-  let conversation = [];
-  let lastFailedQuestion = null;
-  let currentAbortController = null;
-  let userHasScrolledUp = false;
-  // Incremented on every new question and on "clear chat", so a request that
-  // finishes after the chat was cleared cannot write into the new conversation.
-  let requestGeneration = 0;
-
-  // Character counter listener
-  assistantInput.addEventListener('input', () => {
-    const len = assistantInput.value.length;
-    if (charCounter) {
-      charCounter.textContent = `${len}/350`;
-      charCounter.style.color = len > 320 ? '#ff6b6b' : 'var(--muted)';
-    }
-    // Auto-adjust height for textarea (clamps between 42px and 84px)
-    assistantInput.style.height = 'auto';
-    const newHeight = Math.max(42, Math.min(assistantInput.scrollHeight, 84));
-    assistantInput.style.height = `${newHeight}px`;
-  });
-
-  // Track user scroll position in log with strict guards
-  function updateJumpButton() {
-    if (!jumpBtn) return;
-    // Jump button must NEVER appear on the welcome screen or when content is not scrollable
-    const isScrollable = assistantLog.scrollHeight > assistantLog.clientHeight + 40;
-    if (!isScrollable || !conversation || conversation.length === 0) {
-      userHasScrolledUp = false;
-      jumpBtn.hidden = true;
-      return;
-    }
-    const scrollBottom = assistantLog.scrollHeight - assistantLog.scrollTop - assistantLog.clientHeight;
-    userHasScrolledUp = scrollBottom > 60;
-    jumpBtn.hidden = !userHasScrolledUp;
-  }
-
-  assistantLog.addEventListener('scroll', updateJumpButton, { passive: true });
-
-  jumpBtn?.addEventListener('click', () => {
-    assistantLog.scrollTo({ top: assistantLog.scrollHeight, behavior: 'smooth' });
-    userHasScrolledUp = false;
-    jumpBtn.hidden = true;
-  });
-
-  function scrollToBottomIfAllowed(smooth = true) {
-    if (!userHasScrolledUp) {
-      if (smooth) {
-        assistantLog.scrollTo({ top: assistantLog.scrollHeight, behavior: 'smooth' });
-      } else {
-        assistantLog.scrollTop = assistantLog.scrollHeight;
-      }
-    }
-  }
-
-  // Restore session from tab-scoped sessionStorage
-  function loadSession() {
+/* ── "Ask about Ronit" assistant: loaded on demand ───────────────────────── */
+// The chat code (assistant.js) is only fetched when a visitor shows interest in it:
+// hovering, focusing or tapping the launcher. The first click then opens the panel.
+(function initAssistantLoader() {
+  const trigger = document.querySelector('#assistant-trigger');
+  if (!trigger) return;
+  const version = (document.querySelector('script[src*="script.js"]')?.src.split('v=')[1]) || '';
+  let loading = null;
+  const load = () => {
+    loading ||= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = `./assistant.js${version ? `?v=${version}` : ''}`;
+      script.onload = resolve;
+      script.onerror = () => { loading = null; reject(new Error('assistant failed to load')); };
+      document.head.append(script);
+    });
+    return loading;
+  };
+  ['pointerenter', 'focus', 'touchstart'].forEach(type => trigger.addEventListener(type, () => load().catch(() => {}), { once: true, passive: true }));
+  const openOnFirstClick = async () => {
+    trigger.setAttribute('aria-busy', 'true');
     try {
-      const saved = sessionStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          conversation = parsed;
-          renderConversation();
-          return;
-        }
-      }
-    } catch (_) {}
-    renderWelcomeState();
-  }
-
-  function saveSession() {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(conversation.slice(-14)));
-    } catch (_) {}
-  }
-
-  function clearSession() {
-    requestGeneration++;
-    if (currentAbortController) {
-      currentAbortController.abort();
-      currentAbortController = null;
-    }
-    try { sessionStorage.removeItem(STORAGE_KEY); } catch (_) {}
-    conversation = [];
-    lastFailedQuestion = null;
-    userHasScrolledUp = false;
-    if (jumpBtn) jumpBtn.hidden = true;
-    assistantInput.value = '';
-    assistantInput.style.height = '42px';
-    if (charCounter) charCounter.textContent = '0/350';
-    renderWelcomeState();
-    assistantLog.scrollTop = 0;
-    if (jumpBtn) jumpBtn.hidden = true;
-    toast('Conversation cleared.');
-    assistantInput.focus({ preventScroll: true });
-  }
-
-  clearBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    clearSession();
-  });
-
-  // Open & Close docked panel / mobile bottom sheet
-  function checkIsMobile() {
-    return window.innerWidth <= 820 || window.matchMedia('(max-width: 820px)').matches;
-  }
-
-  function openAssistant() {
-    if (assistantDialog.open) return;
-
-    const launcherWrap = document.querySelector('.assistant-launcher-wrap');
-    if (launcherWrap) launcherWrap.classList.add('is-open');
-
-    if (checkIsMobile()) {
-      assistantDialog.showModal();
-    } else {
-      assistantDialog.show();
-    }
-
-    assistantTrigger.setAttribute('aria-expanded', 'true');
-    assistantDialog.scrollTop = 0;
-    userHasScrolledUp = false;
-    if (jumpBtn) jumpBtn.hidden = true;
-    assistantLog.scrollTop = conversation.length > 0 ? assistantLog.scrollHeight : 0;
-
-    setTimeout(() => {
-      assistantInput?.focus({ preventScroll: true });
-    }, 60);
-  }
-
-  function closeAssistant() {
-    if (!assistantDialog.open) return;
-
-    const launcherWrap = document.querySelector('.assistant-launcher-wrap');
-    if (launcherWrap) launcherWrap.classList.remove('is-open');
-
-    assistantDialog.close();
-    assistantTrigger.setAttribute('aria-expanded', 'false');
-    assistantTrigger.focus({ preventScroll: true });
-  }
-
-  // Dismiss when clicking the backdrop on mobile
-  assistantDialog.addEventListener('click', (e) => {
-    if (!checkIsMobile() || !assistantDialog.open) return;
-    const rect = assistantDialog.getBoundingClientRect();
-    const isInDialog =
-      rect.top <= e.clientY &&
-      e.clientY <= rect.top + rect.height &&
-      rect.left <= e.clientX &&
-      e.clientX <= rect.left + rect.width;
-
-    if (!isInDialog || e.target === assistantDialog) {
-      closeAssistant();
-    }
-  });
-
-  assistantTrigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (assistantDialog.open) {
-      closeAssistant();
-    } else {
-      openAssistant();
-    }
-  });
-
-  closeBtn?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    closeAssistant();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && assistantDialog.open) {
-      closeAssistant();
-    }
-  });
-
-  // Keyboard shortcut: Enter sends, Shift+Enter new line
-  assistantInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      assistantForm.requestSubmit();
-    }
-  });
-
-  // Render initial welcome state
-  function renderWelcomeState() {
-    userHasScrolledUp = false;
-    if (jumpBtn) jumpBtn.hidden = true;
-    assistantLog.scrollTop = 0;
-    assistantLog.replaceChildren();
-
-    const welcomeWrap = document.createElement('div');
-    welcomeWrap.className = 'assistant-welcome';
-
-    const card = document.createElement('div');
-    card.className = 'assistant-welcome-card';
-
-    const greeting = document.createElement('p');
-    greeting.textContent =
-      'Hi! I’m Ronit’s portfolio guide. Ask me about his flagship builds MetroMind and CinePulse, full-stack architecture, or internship availability.';
-    card.append(greeting);
-
-    const sub = document.createElement('small');
-    sub.textContent = 'Grounded strictly in verified portfolio code, projects, and résumé.';
-    card.append(sub);
-
-    welcomeWrap.append(card);
-
-    const startersWrap = document.createElement('div');
-    startersWrap.className = 'assistant-starters';
-
-    const label = document.createElement('span');
-    label.className = 'assistant-starters-label';
-    label.textContent = 'Explore Ronit’s work:';
-    startersWrap.append(label);
-
-    const list = document.createElement('div');
-    list.className = 'assistant-starters-list';
-    list.setAttribute('role', 'group');
-    list.setAttribute('aria-label', 'Starter questions');
-
-    STARTER_ACTIONS.forEach(({ label: chipLabel, question }) => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'assistant-chip';
-      chip.textContent = chipLabel;
-      chip.setAttribute('data-question', question);
-      chip.addEventListener('click', () => {
-        submitQuestion(question);
-      });
-      list.append(chip);
-    });
-
-    startersWrap.append(list);
-    welcomeWrap.append(startersWrap);
-    assistantLog.append(welcomeWrap);
-    assistantLog.scrollTop = 0;
-    userHasScrolledUp = false;
-    if (jumpBtn) jumpBtn.hidden = true;
-  }
-
-  // Safe DOM-based markdown formatter (Guarantees zero XSS)
-  function renderSafeMarkdown(rawText) {
-    const fragment = document.createDocumentFragment();
-    if (!rawText) return fragment;
-
-    const lines = rawText.split('\n');
-    let currentList = null;
-
-    lines.forEach((line) => {
-      const trimmed = line.trim();
-
-      // Bullet list items
-      if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed.startsWith('• ')) {
-        if (!currentList) {
-          currentList = document.createElement('ul');
-          fragment.append(currentList);
-        }
-        const li = document.createElement('li');
-        const itemText = trimmed.replace(/^[-*•]\s+/, '');
-        formatInlineContent(itemText, li);
-        currentList.append(li);
-        return;
-      }
-
-      currentList = null; // Close active list
-
-      // Blockquotes
-      if (trimmed.startsWith('> ')) {
-        const quote = document.createElement('blockquote');
-        formatInlineContent(trimmed.slice(2), quote);
-        fragment.append(quote);
-        return;
-      }
-
-      // Empty line
-      if (!trimmed) {
-        return;
-      }
-
-      // Headers (### Header)
-      if (trimmed.startsWith('### ')) {
-        const h4 = document.createElement('strong');
-        h4.style.display = 'block';
-        h4.style.marginTop = '6px';
-        formatInlineContent(trimmed.slice(4), h4);
-        fragment.append(h4);
-        return;
-      }
-
-      // Paragraph
-      const p = document.createElement('p');
-      formatInlineContent(line, p);
-      fragment.append(p);
-    });
-
-    return fragment;
-  }
-
-  function formatInlineContent(text, container) {
-    if (!text) return;
-
-    // Tokenize bold, code, emails, and URLs
-    const parts = text.split(
-      /(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/[^\s)]+|mailto:[^\s)]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g
-    );
-
-    parts.forEach((part) => {
-      if (!part) return;
-
-      // Bold (**bold**)
-      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-        const strong = document.createElement('strong');
-        strong.textContent = part.slice(2, -2);
-        container.append(strong);
-        return;
-      }
-
-      // Inline code (`code`)
-      if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-        const code = document.createElement('code');
-        code.textContent = part.slice(1, -1);
-        container.append(code);
-        return;
-      }
-
-      // Email address
-      if (part.includes('@') && !part.startsWith('http')) {
-        const cleanEmail = part.replace(/[.,;!?)]+$/, '');
-        const trailing = part.slice(cleanEmail.length);
-        const mailto = `mailto:${cleanEmail}`;
-        if (ALLOWED_URLS.has(mailto)) {
-          const a = document.createElement('a');
-          a.href = mailto;
-          a.className = 'assistant-link';
-          a.textContent = cleanEmail;
-          container.append(a);
-          if (trailing) container.append(document.createTextNode(trailing));
-          return;
-        }
-      }
-
-      // Verified URL
-      if (part.startsWith('http')) {
-        const cleanUrl = part.replace(/[.,;!?)]+$/, '');
-        const trailing = part.slice(cleanUrl.length);
-
-        if (ALLOWED_URLS.has(cleanUrl)) {
-          const a = document.createElement('a');
-          a.href = cleanUrl;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          a.className = 'assistant-link';
-          a.textContent = `${cleanUrl} ↗`;
-          container.append(a);
-          if (trailing) container.append(document.createTextNode(trailing));
-          return;
-        }
-      }
-
-      // Regular safe text node
-      container.append(document.createTextNode(part));
-    });
-  }
-
-  // Execute site-aware actions
-  function executeAction(act) {
-    if (!act) return;
-
-    // Direct live or external URL launch (e.g. Launch CinePulse, Launch MetroMind)
-    if (
-      act.type === 'live' ||
-      act.actionType === 'live' ||
-      (act.url && (act.id?.endsWith('-live') || /launch/i.test(act.label || '')))
-    ) {
-      if (act.url && ALLOWED_URLS.has(act.url)) {
-        window.open(act.url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-    }
-
-    // Scroll to section
-    if (act.type === 'scroll' || act.actionType === 'scroll') {
-      const targetSelector = act.target || act.url;
-      const el = document.querySelector(targetSelector);
-      if (el) {
-        if (checkIsMobile() && assistantDialog.open) {
-          closeAssistant();
-        }
-        el.scrollIntoView({ behavior: 'smooth' });
-      }
-      return;
-    }
-
-    // Open project modal dialog
-    if (act.type === 'openProject' || act.actionType === 'openProject') {
-      const rawId = act.project?.id || act.id || '';
-      const cleanId = rawId.replace(/-(?:live|github|breakdown|modal)$/, '');
-      const targetId = projects[cleanId] ? cleanId : (projects[rawId] ? rawId : null);
-
-      if (targetId && typeof openProject === 'function') {
-        if (checkIsMobile() && assistantDialog.open) {
-          closeAssistant();
-        }
-        openProject(targetId, assistantTrigger);
-        return;
-      } else if (act.url && ALLOWED_URLS.has(act.url)) {
-        // Fallback: if project modal not found but url exists, open it in a new tab
-        window.open(act.url, '_blank', 'noopener,noreferrer');
-        return;
-      }
-      return;
-    }
-
-    // Open contact form and prefill
-    if (act.type === 'openContact' || act.actionType === 'openContact') {
-      if (checkIsMobile() && assistantDialog.open) {
-        closeAssistant();
-      }
-      const contactEl = document.querySelector('#contact');
-      contactEl?.scrollIntoView({ behavior: 'smooth' });
-      if (act.prefill?.message) {
-        const msgInput = document.querySelector('#contact-message');
-        if (msgInput) {
-          msgInput.value = act.prefill.message;
-          msgInput.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-      }
-      document.querySelector('#contact-name')?.focus({ preventScroll: true });
-      return;
-    }
-
-    // Download resume
-    if (act.type === 'downloadResume' || act.actionType === 'downloadResume') {
-      const a = document.createElement('a');
-      a.href = './assets/Ronit_Parmar_Resume.pdf';
-      a.setAttribute('download', 'Ronit_Parmar_Resume.pdf');
-      document.body.append(a);
-      a.click();
-      a.remove();
-      toast('Downloading Ronit’s résumé…');
-      return;
-    }
-
-    // Generic fallback for any verified URL
-    if (act.url && ALLOWED_URLS.has(act.url)) {
-      window.open(act.url, '_blank', 'noopener,noreferrer');
-    }
-  }
-
-  // Render a project card component inside bot message
-  function renderProjectCard(proj) {
-    const card = document.createElement('div');
-    card.className = 'assistant-project-card';
-
-    const header = document.createElement('div');
-    header.className = 'assistant-project-header';
-
-    const title = document.createElement('span');
-    title.className = 'assistant-project-title';
-    title.textContent = proj.name;
-    header.append(title);
-    card.append(header);
-
-    if (proj.tagline) {
-      const tagline = document.createElement('div');
-      tagline.className = 'assistant-project-tagline';
-      tagline.textContent = proj.tagline;
-      card.append(tagline);
-    }
-
-    if (Array.isArray(proj.stack) && proj.stack.length > 0) {
-      const tagRow = document.createElement('div');
-      tagRow.className = 'assistant-project-tags';
-      proj.stack.slice(0, 5).forEach((t) => {
-        const tag = document.createElement('span');
-        tag.className = 'assistant-project-tag';
-        tag.textContent = t;
-        tagRow.append(tag);
-      });
-      card.append(tagRow);
-    }
-
-    const actionsRow = document.createElement('div');
-    actionsRow.className = 'assistant-project-actions';
-
-    // Button to open modal breakdown
-    const modalBtn = document.createElement('button');
-    modalBtn.type = 'button';
-    modalBtn.className = 'assistant-card-btn';
-    modalBtn.textContent = 'Project Breakdown ↗';
-    modalBtn.addEventListener('click', () => {
-      executeAction({ type: 'openProject', id: proj.id });
-    });
-    actionsRow.append(modalBtn);
-
-    // Live link button
-    if (proj.liveUrl && ALLOWED_URLS.has(proj.liveUrl)) {
-      const liveBtn = document.createElement('a');
-      liveBtn.className = 'assistant-card-btn';
-      liveBtn.href = proj.liveUrl;
-      liveBtn.target = '_blank';
-      liveBtn.rel = 'noopener noreferrer';
-      liveBtn.textContent = 'Live Demo ↗';
-      actionsRow.append(liveBtn);
-    }
-
-    // GitHub link button
-    if (proj.githubUrl && ALLOWED_URLS.has(proj.githubUrl)) {
-      const ghBtn = document.createElement('a');
-      ghBtn.className = 'assistant-card-btn';
-      ghBtn.href = proj.githubUrl;
-      ghBtn.target = '_blank';
-      ghBtn.rel = 'noopener noreferrer';
-      ghBtn.textContent = 'GitHub ↗';
-      actionsRow.append(ghBtn);
-    }
-
-    card.append(actionsRow);
-    return card;
-  }
-
-  // Render clickable follow-up suggestion chips
-  function renderSuggestionChips(container, suggestions) {
-    container.replaceChildren();
-    if (!Array.isArray(suggestions)) return;
-    suggestions.forEach((sugText) => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'assistant-chip';
-      chip.textContent = sugText;
-      chip.addEventListener('click', () => {
-        const textLower = (sugText || '').toLowerCase();
-        // If the user clicked an explicit download résumé suggestion, trigger download immediately
-        if (
-          textLower.includes('download') &&
-          (textLower.includes('resume') || textLower.includes('résumé'))
-        ) {
-          executeAction({ type: 'downloadResume' });
-        }
-        submitQuestion(sugText);
-      });
-      container.append(chip);
-    });
-  }
-
-  // Render full conversation
-  function renderConversation() {
-    assistantLog.replaceChildren();
-
-    if (conversation.length === 0) {
-      renderWelcomeState();
-      return;
-    }
-
-    conversation.forEach((turn, idx) => {
-      if (turn.role === 'user') {
-        const bubble = document.createElement('div');
-        bubble.className = 'assistant-msg assistant-msg-user';
-        bubble.textContent = turn.content;
-        assistantLog.append(bubble);
-      } else if (turn.role === 'assistant') {
-        const bubble = document.createElement('div');
-        bubble.className = 'assistant-msg assistant-msg-bot';
-
-        // Header with timestamp, copy button, and feedback buttons
-        const header = document.createElement('div');
-        header.className = 'assistant-bot-header';
-
-        const titleSpan = document.createElement('span');
-        titleSpan.textContent = 'PORTFOLIO GUIDE';
-        header.append(titleSpan);
-
-        const toolsDiv = document.createElement('div');
-        toolsDiv.className = 'assistant-bot-header-tools';
-
-        if (turn.timestamp) {
-          const timeSpan = document.createElement('span');
-          timeSpan.className = 'assistant-msg-time';
-          timeSpan.textContent = turn.timestamp;
-          timeSpan.title = 'Message time';
-          toolsDiv.append(timeSpan);
-        }
-
-        // Thumbs-up feedback
-        const thumbsUp = document.createElement('button');
-        thumbsUp.type = 'button';
-        thumbsUp.className = `assistant-feedback-btn ${turn.feedback === 'up' ? 'active' : ''}`;
-        thumbsUp.setAttribute('aria-label', 'Helpful answer');
-        thumbsUp.title = 'Helpful';
-        thumbsUp.innerHTML = '<svg class="icon"><use href="#thumbs-up"/></svg>';
-        thumbsUp.addEventListener('click', () => {
-          turn.feedback = turn.feedback === 'up' ? null : 'up';
-          saveSession();
-          renderConversation();
-          toast(turn.feedback ? 'Thanks for the feedback!' : 'Feedback removed');
-        });
-        toolsDiv.append(thumbsUp);
-
-        // Thumbs-down feedback
-        const thumbsDown = document.createElement('button');
-        thumbsDown.type = 'button';
-        thumbsDown.className = `assistant-feedback-btn ${turn.feedback === 'down' ? 'active' : ''}`;
-        thumbsDown.setAttribute('aria-label', 'Unhelpful answer');
-        thumbsDown.title = 'Needs improvement';
-        thumbsDown.innerHTML = '<svg class="icon"><use href="#thumbs-down"/></svg>';
-        thumbsDown.addEventListener('click', () => {
-          turn.feedback = turn.feedback === 'down' ? null : 'down';
-          saveSession();
-          renderConversation();
-          toast(turn.feedback ? 'Feedback noted, thank you!' : 'Feedback removed');
-        });
-        toolsDiv.append(thumbsDown);
-
-        // Copy button
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'assistant-copy-btn';
-        copyBtn.setAttribute('aria-label', 'Copy answer to clipboard');
-        copyBtn.innerHTML = '<svg class="icon"><use href="#copy"/></svg> <span>Copy</span>';
-
-        copyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(turn.content);
-            copyBtn.classList.add('copied');
-            copyBtn.querySelector('span').textContent = 'Copied!';
-            setTimeout(() => {
-              copyBtn.classList.remove('copied');
-              copyBtn.querySelector('span').textContent = 'Copy';
-            }, 2000);
-          } catch (_) {
-            toast('Failed to copy.');
-          }
-        });
-        toolsDiv.append(copyBtn);
-        header.append(toolsDiv);
-        bubble.append(header);
-
-        // Body content
-        const bodyEl = document.createElement('div');
-        bodyEl.className = 'assistant-msg-body';
-        bodyEl.append(renderSafeMarkdown(turn.content));
-        bubble.append(bodyEl);
-
-        // Render project cards if actions contain project data
-        if (Array.isArray(turn.actions)) {
-          turn.actions.forEach((act) => {
-            if (act && act.project) {
-              bubble.append(renderProjectCard(act.project));
-            }
-          });
-        }
-
-        // Action chips
-        if (Array.isArray(turn.actions) && turn.actions.length > 0) {
-          const actionsWrap = document.createElement('div');
-          actionsWrap.className = 'assistant-actions';
-          actionsWrap.setAttribute('role', 'group');
-          actionsWrap.setAttribute('aria-label', 'Verified resources & actions');
-
-          turn.actions.forEach((act) => {
-            if (act && act.url && ALLOWED_URLS.has(act.url)) {
-              const isExternalLiveOrGh =
-                act.type === 'live' ||
-                act.type === 'github' ||
-                act.type === 'email' ||
-                (act.id && (act.id.endsWith('-live') || act.id.endsWith('-github'))) ||
-                (act.label && /launch/i.test(act.label));
-
-              const isModalAction = (act.actionType === 'openProject' || act.type === 'openProject') && !isExternalLiveOrGh;
-              const isContactAction = act.actionType === 'openContact' || act.type === 'openContact';
-              const isDownloadAction = act.actionType === 'downloadResume' || act.type === 'downloadResume';
-
-              if (isModalAction || isContactAction || isDownloadAction) {
-                const actionButton = document.createElement('button');
-                actionButton.type = 'button';
-                actionButton.className = 'assistant-action-chip';
-                actionButton.textContent = act.label || 'Action ↗';
-                actionButton.addEventListener('click', () => {
-                  executeAction(act);
-                });
-                actionsWrap.append(actionButton);
-              } else {
-                const chip = document.createElement('a');
-                chip.className = 'assistant-action-chip';
-                chip.href = act.url;
-                chip.textContent = act.label || 'View resource ↗';
-
-                if (act.type === 'download' || act.url.endsWith('.pdf')) {
-                  chip.setAttribute('download', '');
-                } else if (!act.url.startsWith('#') && !act.url.startsWith('mailto:')) {
-                  chip.target = '_blank';
-                  chip.rel = 'noopener noreferrer';
-                }
-
-                chip.addEventListener('click', (e) => {
-                  if (act.url.startsWith('#')) {
-                    e.preventDefault();
-                    executeAction({ type: 'scroll', target: act.url });
-                  }
-                });
-
-                actionsWrap.append(chip);
-              }
-            }
-          });
-
-          if (actionsWrap.children.length > 0) {
-            bubble.append(actionsWrap);
-          }
-        }
-
-        // Dynamic suggestions on the last bot response
-        if (idx === conversation.length - 1 && Array.isArray(turn.suggestions) && turn.suggestions.length > 0) {
-          const sugWrap = document.createElement('div');
-          sugWrap.className = 'assistant-suggestions';
-
-          const sugHeader = document.createElement('div');
-          sugHeader.className = 'assistant-suggestions-header';
-
-          const sugLabel = document.createElement('span');
-          sugLabel.className = 'assistant-suggestions-label';
-          sugLabel.textContent = 'Suggested follow-ups:';
-          sugHeader.append(sugLabel);
-
-          const sugList = document.createElement('div');
-          sugList.className = 'assistant-suggestion-chips assistant-chips-animate';
-
-          // Candidate pool for dynamic client-side rotation
-          const pool = Array.isArray(turn.dynamicPool) && turn.dynamicPool.length > 3
-            ? turn.dynamicPool
-            : (turn.suggestions.length > 3 ? turn.suggestions : null);
-
-          if (pool && pool.length > 3) {
-            let poolOffset = 0;
-            const shuffleBtn = document.createElement('button');
-            shuffleBtn.type = 'button';
-            shuffleBtn.className = 'assistant-suggestions-shuffle';
-            shuffleBtn.title = 'Shuffle suggested questions';
-            shuffleBtn.setAttribute('aria-label', 'Shuffle suggested questions');
-            shuffleBtn.innerHTML = `
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="16 3 21 3 21 8"></polyline>
-                <line x1="4" y1="20" x2="21" y2="3"></line>
-                <polyline points="21 16 21 21 16 21"></polyline>
-                <line x1="15" y1="15" x2="21" y2="21"></line>
-                <line x1="4" y1="4" x2="9" y2="9"></line>
-              </svg>
-              <span>Shuffle</span>
-            `;
-
-            shuffleBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              poolOffset = (poolOffset + 3) % pool.length;
-              const nextBatch = [
-                ...pool.slice(poolOffset, poolOffset + 3),
-                ...pool.slice(0, Math.max(0, (poolOffset + 3) - pool.length))
-              ].slice(0, 3);
-
-              turn.suggestions = nextBatch;
-              renderSuggestionChips(sugList, nextBatch);
-              sugList.classList.remove('assistant-chips-animate');
-              void sugList.offsetWidth; // force reflow for CSS animation
-              sugList.classList.add('assistant-chips-animate');
-            });
-
-            sugHeader.append(shuffleBtn);
-          }
-
-          sugWrap.append(sugHeader);
-          renderSuggestionChips(sugList, turn.suggestions);
-          sugWrap.append(sugList);
-          bubble.append(sugWrap);
-        }
-
-        assistantLog.append(bubble);
-      }
-    });
-
-    scrollToBottomIfAllowed(false);
-  }
-
-  // Stop button handler
-  stopBtn?.addEventListener('click', () => {
-    if (currentAbortController) {
-      currentAbortController.abort();
-      currentAbortController = null;
-      toast('Generation stopped.');
-    }
-  });
-
-  // Submit question flow with SSE streaming and live blinking caret
-  async function submitQuestion(questionText) {
-    const question = (questionText || assistantInput.value).trim();
-    if (!question || assistantInput.disabled) return;
-
-    lastFailedQuestion = null;
-    userHasScrolledUp = false;
-    if (jumpBtn) jumpBtn.hidden = true;
-
-    // Reset input
-    assistantInput.value = '';
-    assistantInput.style.height = '42px';
-    if (charCounter) charCounter.textContent = '0/350';
-
-    // Append user message
-    conversation.push({ role: 'user', content: question });
-    renderConversation();
-
-    // Toggle controls
-    assistantInput.disabled = true;
-    if (sendBtn) sendBtn.hidden = true;
-    if (stopBtn) stopBtn.hidden = false;
-
-    // Show initial typing indicator
-    const typingBubble = document.createElement('div');
-    typingBubble.className = 'assistant-msg-typing';
-    typingBubble.innerHTML =
-      '<span class="typing-dots"><span></span><span></span><span></span></span> <span>Ronit’s guide is thinking…</span>';
-    assistantLog.append(typingBubble);
-    scrollToBottomIfAllowed(true);
-
-    const historyPayload = conversation
-      .slice(0, -1)
-      .slice(-MAX_HISTORY_TURNS)
-      .map((t) => ({ role: t.role, content: (t.content || '').slice(0, 1200) }));
-
-    currentAbortController = new AbortController();
-    const controller = currentAbortController;
-    const generation = ++requestGeneration;
-    const isCurrent = () => generation === requestGeneration;
-
-    // Watchdog: abort if the server sends nothing for CLIENT_TIMEOUT_MS.
-    // It is re-armed on every streamed chunk, so long answers are never cut off.
-    let timedOut = false;
-    let watchdog = null;
-    const armWatchdog = () => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, CLIENT_TIMEOUT_MS);
-    };
-    armWatchdog();
-
-    let accumulatedText = '';
-    let responseActions = [];
-    let responseSuggestions = [];
-    let responseDynamicPool = [];
-    let botBubble = null;
-    let botBody = null;
-    let caretSpan = null;
-
-    try {
-      const response = await fetch(`${ASSISTANT_API}/assistant`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'text/event-stream, application/json',
-          'X-Session-ID': sessionId
-        },
-        body: JSON.stringify({
-          question,
-          history: historyPayload,
-          mode: currentMode,
-          stream: true,
-          sessionId
-        }),
-        signal: controller.signal
-      });
-      armWatchdog();
-
-      if (!response.ok) {
-        clearTimeout(watchdog);
-        typingBubble.remove();
-        const errJson = await response.json().catch(() => null);
-        if (isCurrent()) {
-          handleQueryError(errJson?.message || 'The assistant could not complete your request right now.', question);
-        }
-        return;
-      }
-
-      const contentType = response.headers.get('content-type') || '';
-
-      if (contentType.includes('text/event-stream') && response.body) {
-        // SSE Streaming path
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          armWatchdog();
-
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split('\n\n');
-          buffer = events.pop() || '';
-
-          for (const ev of events) {
-            const lines = ev.split('\n');
-            let eventType = 'message';
-            let dataStr = '';
-
-            for (const line of lines) {
-              if (line.startsWith('event: ')) {
-                eventType = line.slice(7).trim();
-              } else if (line.startsWith('data: ')) {
-                dataStr = line.slice(6).trim();
-              }
-            }
-
-            if (eventType === 'token' && dataStr) {
-              try {
-                const parsedData = JSON.parse(dataStr);
-                const token = parsedData.token;
-                if (token) {
-                  // On first token, remove thinking bubble and create bot bubble with caret
-                  if (!botBubble) {
-                    typingBubble.remove();
-
-                    botBubble = document.createElement('div');
-                    botBubble.className = 'assistant-msg assistant-msg-bot';
-
-                    const header = document.createElement('div');
-                    header.className = 'assistant-bot-header';
-                    header.innerHTML = '<span>PORTFOLIO GUIDE</span>';
-                    botBubble.append(header);
-
-                    botBody = document.createElement('div');
-                    botBody.className = 'assistant-msg-body';
-
-                    caretSpan = document.createElement('span');
-                    caretSpan.className = 'assistant-caret';
-                    caretSpan.setAttribute('aria-hidden', 'true');
-
-                    botBubble.append(botBody);
-                    assistantLog.append(botBubble);
-                  }
-
-                  accumulatedText += token;
-                  botBody.replaceChildren(renderSafeMarkdown(accumulatedText));
-                  botBody.append(caretSpan);
-                  scrollToBottomIfAllowed(false);
-                }
-              } catch (_) {}
-            } else if (eventType === 'meta' && dataStr) {
-              try {
-                const meta = JSON.parse(dataStr);
-                if (Array.isArray(meta.actions)) responseActions = meta.actions;
-                if (Array.isArray(meta.suggestions)) responseSuggestions = meta.suggestions;
-                if (Array.isArray(meta.dynamicPool)) responseDynamicPool = meta.dynamicPool;
-              } catch (_) {}
-            } else if (eventType === 'error' && dataStr) {
-              try {
-                const errData = JSON.parse(dataStr);
-                throw new Error(errData.message || 'Stream error');
-              } catch (e) {
-                throw e;
-              }
-            }
-          }
-        }
-      } else {
-        // Fallback non-streaming JSON response
-        typingBubble.remove();
-        const data = await response.json();
-        accumulatedText = data.answer || '';
-        responseActions = Array.isArray(data.actions) ? data.actions : [];
-        responseSuggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
-        responseDynamicPool = Array.isArray(data.dynamicPool) ? data.dynamicPool : [];
-      }
-
-      // Finalize completed response
-      clearTimeout(watchdog);
-      typingBubble.remove();
-      caretSpan?.remove();
-
-      if (accumulatedText && isCurrent()) {
-        const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        conversation.push({
-          role: 'assistant',
-          content: accumulatedText,
-          actions: responseActions,
-          suggestions: responseSuggestions,
-          dynamicPool: responseDynamicPool,
-          timestamp: timeNow
-        });
-
-        saveSession();
-        renderConversation();
-      }
-    } catch (err) {
-      clearTimeout(watchdog);
-      typingBubble.remove();
-      caretSpan?.remove();
-
-      if (!isCurrent()) {
-        // The chat was cleared while this request was running: drop the result.
-        botBubble?.remove();
-      } else if (err.name === 'AbortError' && timedOut) {
-        botBubble?.remove();
-        handleQueryError('That question took too long to answer. Try again, or email Ronit directly.', question);
-      } else if (err.name === 'AbortError') {
-        // User clicked "Stop generating": keep whatever was streamed so far
-        if (accumulatedText) {
-          const timeNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          conversation.push({
-            role: 'assistant',
-            content: accumulatedText,
-            actions: responseActions,
-            suggestions: responseSuggestions,
-            dynamicPool: responseDynamicPool,
-            timestamp: timeNow
-          });
-          saveSession();
-          renderConversation();
-        }
-      } else {
-        botBubble?.remove();
-        const msg = err.name === 'TypeError'
-          ? 'The assistant could not connect right now. Please try again in a moment.'
-          : err.message || 'The assistant could not connect right now. Please try again in a moment.';
-        handleQueryError(msg, question);
-      }
+      await load();
+      window.portfolioAssistant?.open();
+    } catch (_) {
+      trigger.addEventListener('click', openOnFirstClick, { once: true });
+      toast('The assistant could not load. Please check your connection and try again.');
     } finally {
-      clearTimeout(watchdog);
-      if (currentAbortController === controller) currentAbortController = null;
-      assistantInput.disabled = false;
-      if (stopBtn) stopBtn.hidden = true;
-      if (sendBtn) sendBtn.hidden = false;
-      scrollToBottomIfAllowed(true);
-      assistantInput.focus({ preventScroll: true });
+      trigger.removeAttribute('aria-busy');
     }
-  }
-
-  // Handle failure cleanly with retry button and direct contact option
-  function handleQueryError(message, failedQuestion) {
-    lastFailedQuestion = failedQuestion;
-
-    const errorBubble = document.createElement('div');
-    errorBubble.className = 'assistant-msg assistant-msg-bot assistant-msg-error';
-
-    const textEl = document.createElement('div');
-    textEl.className = 'assistant-msg-body';
-    textEl.textContent = message;
-    errorBubble.append(textEl);
-
-    const retryRow = document.createElement('div');
-    retryRow.className = 'assistant-retry-row';
-
-    const retryBtn = document.createElement('button');
-    retryBtn.type = 'button';
-    retryBtn.className = 'assistant-retry-btn';
-    retryBtn.innerHTML = '<svg class="icon"><use href="#rotate-ccw"/></svg> <span>Retry question</span>';
-    retryBtn.addEventListener('click', () => {
-      errorBubble.remove();
-      if (lastFailedQuestion) {
-        // The failed question is still the last turn; drop it so the retry
-        // does not show (and send) the same question twice.
-        const lastTurn = conversation[conversation.length - 1];
-        if (lastTurn?.role === 'user' && lastTurn.content === lastFailedQuestion) {
-          conversation.pop();
-        }
-        submitQuestion(lastFailedQuestion);
-      }
-    });
-    retryRow.append(retryBtn);
-
-    const emailLink = document.createElement('a');
-    emailLink.href = 'mailto:ronitparmar.work@gmail.com';
-    emailLink.className = 'text-link';
-    emailLink.textContent = 'Email Ronit directly ↗';
-    retryRow.append(emailLink);
-
-    errorBubble.append(retryRow);
-    assistantLog.append(errorBubble);
-    scrollToBottomIfAllowed(true);
-  }
-
-  assistantForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    submitQuestion();
-  });
-
-  // Expose global helper for actions if needed
-  window.assistantOpenProject = (id) => executeAction({ type: 'openProject', id });
-
-  // Initialize session on page load
-  loadSession();
+  };
+  trigger.addEventListener('click', openOnFirstClick, { once: true });
 })();
-
-
-

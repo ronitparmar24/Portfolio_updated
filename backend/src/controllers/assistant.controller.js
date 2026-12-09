@@ -17,11 +17,19 @@ const turnSchema = z.object({
 export const sessionQueryTracker = new Map();
 export const SESSION_WINDOW_MS = 60 * 60 * 1000;
 export const SESSION_MAX_QUESTIONS = 25;
+/** Above this many tracked sessions, expired entries are swept so the map cannot grow forever. */
+export const SESSION_PRUNE_THRESHOLD = 1000;
+
+export function pruneExpiredSessions(now = Date.now()) {
+  for (const [id, record] of sessionQueryTracker) {
+    if (now > record.resetAt) sessionQueryTracker.delete(id);
+  }
+}
 
 export function checkSessionLimit(sessionId) {
-
   if (!sessionId) return true;
   const now = Date.now();
+  if (sessionQueryTracker.size > SESSION_PRUNE_THRESHOLD) pruneExpiredSessions(now);
   const record = sessionQueryTracker.get(sessionId) || { count: 0, resetAt: now + SESSION_WINDOW_MS };
   if (now > record.resetAt) {
     record.count = 1;

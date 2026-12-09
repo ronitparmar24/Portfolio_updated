@@ -70,9 +70,13 @@ ronit-portfolio/
 ├── index.html                # Semantic HTML5 single-page portfolio
 ├── styles.css                # Custom CSS design system, typography, & layouts
 ├── motion.css                # Micro-interactions, transitions, & toggle styles
-├── script.js                 # Portfolio logic, modals, filters, & API integration
+├── script.js                 # Portfolio logic, modals, filters, contact form & API integration
+├── assistant.js              # "Ask about Ronit" chat, loaded on demand by script.js
 ├── motion.js                 # 3D canvas sculpture & cursor parallax physics
-├── vercel.json               # Serverless rewrites & deployment configuration
+├── 404.html                  # Custom not-found page (served by Vercel)
+├── robots.txt, sitemap.xml   # Search engine files
+├── assets/                   # Résumé, favicon, share image (og-image.png), live-app screenshots
+├── vercel.json               # Rewrites, security headers & Content-Security-Policy
 └── package.json              # Root manifest for Vercel dependency resolution
 ```
 

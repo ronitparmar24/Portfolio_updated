@@ -32,8 +32,9 @@
   const manifesto = document.querySelector('.manifesto');
   const storyLines = [...document.querySelectorAll('.ink-line')];
   const heroArt = document.querySelector('.hero-art');
-  const heroSerif = document.querySelector('.hero h1 .serif-word');
-  const heroFirstLine = document.querySelector('.hero-line:first-child > span');
+  // The scroll effect moves the line wrappers, not the inner spans: the spans keep their
+  // entrance animation's final state, which would override any transform set here.
+  const heroLines = document.querySelectorAll('.hero h1 .hero-line');
 
   setTimeout(() => {
     document.querySelectorAll('.hero-line').forEach(el => { el.style.overflow = 'visible'; });
@@ -44,17 +45,18 @@
     scrollPending = false;
     const range = document.documentElement.scrollHeight - innerHeight;
     progress.style.transform = `scaleX(${range > 0 ? clamp(scrollY / range, 0, 1) : 0})`;
-    if (!motionAllowed()) return;
+    if (!motionAllowed()) {
+      heroLines.forEach(line => { line.style.transform = ''; line.style.opacity = ''; });
+      return;
+    }
 
     if (scrollY < 800) {
       const heroPhase = clamp(scrollY / 450, 0, 1);
-      if (heroSerif) {
-        heroSerif.style.setProperty('--scroll-shift-x', `${heroPhase * 38}px`);
-        heroSerif.style.setProperty('--scroll-tracking', `${-2.5 + heroPhase * 2.2}px`);
-        heroSerif.style.setProperty('--scroll-opacity', `${1 - heroPhase * 0.35}`);
-      }
-      if (heroFirstLine) {
-        heroFirstLine.style.transform = `translate3d(${-heroPhase * 16}px, 0, 0)`;
+      // Transform and opacity only: both run on the compositor, so scrolling never re-lays out the headline.
+      if (heroLines[0]) heroLines[0].style.transform = `translate3d(${-heroPhase * 16}px,0,0)`;
+      if (heroLines[1]) {
+        heroLines[1].style.transform = `translate3d(${heroPhase * 38}px,0,0)`;
+        heroLines[1].style.opacity = `${1 - heroPhase * 0.35}`;
       }
     }
 
@@ -119,40 +121,82 @@
     });
   });
 
+  // Pause decorative CSS loops (floating labels, rotating stars, the skills ribbon) while
+  // their section is off-screen, so they stop costing paint time nobody can see.
+  if ('IntersectionObserver' in window) {
+    const loopObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => entry.target.classList.toggle('is-offscreen', !entry.isIntersecting));
+    }, { rootMargin: '120px 0px' });
+    document.querySelectorAll('.hero, .skill-ribbon, .about-art, .contact-section').forEach(el => loopObserver.observe(el));
+  }
+
   // A parametric (2,3) torus-knot sculpture, shaded and projected in Canvas 2D.
   // The geometry is authored here; no models, images, or code are taken from the reference.
+  //
+  // Performance notes: geometry lives in flat typed arrays that are reused every frame
+  // (no per-frame object allocation), and faces turned away from the camera are skipped.
+  // The knot is a closed tube, so back faces are always hidden behind front faces and
+  // skipping them does not change the picture, while roughly halving the work.
   const canvas = document.querySelector('#kinetic-canvas');
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) return; // The CSS orbital artwork remains as the fallback.
   const TAU = Math.PI * 2;
   const compact = matchMedia('(max-width: 620px)').matches;
-  const rings = compact ? 112 : 168, sides = compact ? 14 : 22, tube = .32;
-  const points = [], faces = [];
+  // Fewer polygons on phones, low-core devices and data-saver mode; the shape reads the same.
+  const lowPower = compact || (navigator.hardwareConcurrency || 8) <= 4 || Boolean(navigator.connection && navigator.connection.saveData);
+  const rings = lowPower ? 112 : 168, sides = lowPower ? 14 : 22, tube = .32;
+  const CAMERA_Z = 7.7;
+  const count = rings * sides;
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const normalize = a => { const length = Math.hypot(...a) || 1; return a.map(v => v / length); };
   const center = t => [(1.9 + .67 * Math.cos(3 * t)) * Math.cos(2 * t), (1.9 + .67 * Math.cos(3 * t)) * Math.sin(2 * t), .83 * Math.sin(3 * t)];
+
+  // Vertex positions and normals.
+  const PX = new Float32Array(count), PY = new Float32Array(count), PZ = new Float32Array(count);
+  const NX = new Float32Array(count), NY = new Float32Array(count), NZ = new Float32Array(count);
   for (let i = 0; i < rings; i++) {
     const t = i / rings * TAU, c = center(t), next = center(t + .001), prev = center(t - .001);
     const tangent = normalize(next.map((v, j) => v - prev[j]));
     const normal = normalize(cross(tangent, [0, 0, 1]));
     const binormal = normalize(cross(tangent, normal));
     for (let j = 0; j < sides; j++) {
-      const v = j / sides * TAU;
-      const n = normal.map((q, k) => q * Math.cos(v) + binormal[k] * Math.sin(v));
-      points.push({ p: c.map((q, k) => q + n[k] * tube), n });
+      const v = j / sides * TAU, k = i * sides + j;
+      const n = normal.map((q, m) => q * Math.cos(v) + binormal[m] * Math.sin(v));
+      PX[k] = c[0] + n[0] * tube; PY[k] = c[1] + n[1] * tube; PZ[k] = c[2] + n[2] * tube;
+      NX[k] = n[0]; NY[k] = n[1]; NZ[k] = n[2];
     }
   }
+
+  // Quads: 4 vertex ids, an averaged normal and a base colour per face.
+  const FI = new Uint32Array(count * 4);
+  const FN = new Float32Array(count * 3);
+  const FC = new Float32Array(count * 3);
+  const purple = [179, 159, 228], lime = [208, 244, 117];
   for (let i = 0; i < rings; i++) {
     for (let j = 0; j < sides; j++) {
+      const f = i * sides + j;
       const ids = [i * sides + j, ((i + 1) % rings) * sides + j, ((i + 1) % rings) * sides + (j + 1) % sides, i * sides + (j + 1) % sides];
-      const n = normalize([0, 1, 2].map(k => ids.reduce((sum, id) => sum + points[id].n[k], 0) / 4));
+      FI.set(ids, f * 4);
+      const n = normalize([
+        ids.reduce((s, id) => s + NX[id], 0) / 4,
+        ids.reduce((s, id) => s + NY[id], 0) / 4,
+        ids.reduce((s, id) => s + NZ[id], 0) / 4
+      ]);
+      FN.set(n, f * 3);
       // One warm chartreuse ribbon dissolves into a lavender-metal body.
       const blend = Math.pow(Math.max(0, Math.sin(i / rings * TAU + .65)), 5);
-      const purple = [179, 159, 228], lime = [208, 244, 117];
-      const base = purple.map((v, k) => v * (1 - blend) + lime[k] * blend);
-      faces.push({ ids, n, base });
+      FC.set(purple.map((v, k) => v * (1 - blend) + lime[k] * blend), f * 3);
     }
   }
+
+  // Per-frame scratch buffers, allocated once.
+  const TX = new Float32Array(count), TY = new Float32Array(count), TZ = new Float32Array(count);
+  const SX = new Float32Array(count), SY = new Float32Array(count);
+  const RN = new Float32Array(count * 3);
+  const depth = new Float32Array(count);
+  const order = new Uint32Array(count);
+  const byDepth = (a, b) => depth[a] - depth[b];
+
   let width = 1, height = 1, dpr = 1, phase = .3;
   let pointer = { x: 0, y: 0 }, eased = { x: 0, y: 0 };
   let visible = true, running = false, frame = 0, last = 0;
@@ -170,31 +214,51 @@
   function draw() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    // The rotation is linear, so applying it to the three basis vectors gives its matrix.
     const turn = rotation(-.65 + Math.sin(phase * .37) * .2 + eased.y * .27, phase * .3 + eased.x * .45, -.30 + Math.sin(phase * .22) * .14);
+    const [r00, r01, r02] = turn([1, 0, 0]), [r10, r11, r12] = turn([0, 1, 0]), [r20, r21, r22] = turn([0, 0, 1]);
     const scale = Math.min(width * .88, height * 1.13);
-    const transformed = points.map(({ p }) => {
-      const v = turn(p), projection = scale / (7.7 - v[2]);
-      return { x: width * .5 + v[0] * projection, y: height * .47 + v[1] * projection, z: v[2] };
-    });
-    const ordered = faces.map(face => ({ face, depth: face.ids.reduce((s, id) => s + transformed[id].z, 0) / 4 })).sort((a, b) => a.depth - b.depth);
+    const cxScreen = width * .5, cyScreen = height * .47;
+    for (let k = 0; k < count; k++) {
+      const x = PX[k], y = PY[k], z = PZ[k];
+      const tx = x * r00 + y * r10 + z * r20, ty = x * r01 + y * r11 + z * r21, tz = x * r02 + y * r12 + z * r22;
+      const projection = scale / (CAMERA_Z - tz);
+      TX[k] = tx; TY[k] = ty; TZ[k] = tz;
+      SX[k] = cxScreen + tx * projection; SY[k] = cyScreen + ty * projection;
+    }
+    let shown = 0;
+    for (let f = 0; f < count; f++) {
+      const a = FI[f * 4], b = FI[f * 4 + 1], c = FI[f * 4 + 2], d = FI[f * 4 + 3];
+      const mx = (TX[a] + TX[b] + TX[c] + TX[d]) * .25, my = (TY[a] + TY[b] + TY[c] + TY[d]) * .25, mz = (TZ[a] + TZ[b] + TZ[c] + TZ[d]) * .25;
+      const fx = FN[f * 3], fy = FN[f * 3 + 1], fz = FN[f * 3 + 2];
+      const nx = fx * r00 + fy * r10 + fz * r20, ny = fx * r01 + fy * r11 + fz * r21, nz = fx * r02 + fy * r12 + fz * r22;
+      // Back-face test against the vector from the face to the camera.
+      if (-nx * mx - ny * my + nz * (CAMERA_Z - mz) <= 0) continue;
+      RN[f * 3] = nx; RN[f * 3 + 1] = ny; RN[f * 3 + 2] = nz;
+      depth[f] = mz;
+      order[shown++] = f;
+    }
+    const ordered = order.subarray(0, shown).sort(byDepth);
     const shadow = ctx.createRadialGradient(width * .5, height * .88, 3, width * .5, height * .88, width * .29);
     shadow.addColorStop(0, lightTheme ? 'rgba(60,40,86,.16)' : 'rgba(0,0,0,.3)');
     shadow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.save(); ctx.translate(0, height * .7); ctx.scale(1, .23);
     ctx.fillStyle = shadow; ctx.fillRect(0, 0, width, height * 2); ctx.restore();
-    for (const { face } of ordered) {
-      const n = turn(face.n);
-      const diffuse = Math.max(0, n[0] * lamp[0] + n[1] * lamp[1] + n[2] * lamp[2]);
-      const specular = Math.pow(Math.max(0, n[0] * halfway[0] + n[1] * halfway[1] + n[2] * halfway[2]), 30);
-      const rim = Math.pow(1 - Math.abs(n[2]), 3) * .18;
-      const shade = .26 + diffuse * .70 + rim;
-      const rgb = face.base.map(v => Math.min(255, Math.round(v * shade + specular * 91)));
+    ctx.lineWidth = .6;
+    for (let i = 0; i < shown; i++) {
+      const f = ordered[i];
+      const nx = RN[f * 3], ny = RN[f * 3 + 1], nz = RN[f * 3 + 2];
+      const diffuse = Math.max(0, nx * lamp[0] + ny * lamp[1] + nz * lamp[2]);
+      const specular = Math.pow(Math.max(0, nx * halfway[0] + ny * halfway[1] + nz * halfway[2]), 30);
+      const rim = Math.pow(1 - Math.abs(nz), 3) * .18;
+      const shade = .26 + diffuse * .70 + rim, glint = specular * 91;
+      const color = `rgb(${Math.min(255, Math.round(FC[f * 3] * shade + glint))},${Math.min(255, Math.round(FC[f * 3 + 1] * shade + glint))},${Math.min(255, Math.round(FC[f * 3 + 2] * shade + glint))})`;
+      const a = FI[f * 4], b = FI[f * 4 + 1], c = FI[f * 4 + 2], d = FI[f * 4 + 3];
       ctx.beginPath();
-      face.ids.forEach((id, i) => { const p = transformed[id]; if (!i) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.moveTo(SX[a], SY[a]); ctx.lineTo(SX[b], SY[b]); ctx.lineTo(SX[c], SY[c]); ctx.lineTo(SX[d], SY[d]);
       ctx.closePath();
-      ctx.fillStyle = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
-      ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = .6;
-      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = color; ctx.strokeStyle = color;
+      ctx.fill(); ctx.stroke(); // the hairline stroke hides anti-aliasing seams between quads
     }
   }
   function tick(now) {
